@@ -164,6 +164,14 @@
 
   // ---- Dibujo ----
   function render(t, dt) {
+    // Salas en 3D (las afueras): las dibuja G.World3D con los mismos datos de la sala
+    if (room.mode3d && G.World3D && G.World3D.available()) {
+      screen.style.visibility = 'hidden';
+      G.World3D.render(room, player, t, dt);
+      return;
+    }
+    if (G.World3D) G.World3D.hide();
+    screen.style.visibility = '';
     const vw = low.width, vh = low.height;
     const ox = -Math.round(cam.x - vw / 2);
     const oy = -Math.round(cam.y - vh / 2);
