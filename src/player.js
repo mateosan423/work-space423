@@ -24,6 +24,7 @@
         if (Math.abs(a.x) > Math.abs(a.y)) this.dir = a.x > 0 ? 'right' : 'left';
         else this.dir = a.y > 0 ? 'down' : 'up';
         this.anim += dt * (run ? 11 : 7.5);
+        this.fx = a.x; this.fy = a.y; // dirección en el mundo (la usa la vista 3D)
 
         // Movimiento por ejes separados: permite deslizarse por paredes y muebles
         const nx = this.x + a.x * speed * dt;

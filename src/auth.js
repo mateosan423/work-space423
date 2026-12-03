@@ -8,7 +8,7 @@
     'src/stats.js', 'src/input.js', 'src/agents.js',
     'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js', 'src/rooms/afueras.js',
     'src/data/artikel-words.js', 'src/rooms/artikel.js', 'src/data/themen.js',
-    'src/practice.js', 'src/battle.js', 'src/leaderboard.js', 'src/hero.js', 'src/player.js', 'src/main.js',
+    'src/practice.js', 'src/battle.js', 'src/leaderboard.js', 'src/hero.js', 'src/world3d.js', 'src/player.js', 'src/main.js',
   ];
   const KEYS = ['ws423.practice', 'ws423.stats', 'ws423.difficulty', 'ws423.artikel', 'ws423.hero']; // datos de la partida
   const OWNER = 'ws423.owner';       // de quién son los datos guardados en este navegador

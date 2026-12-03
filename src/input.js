@@ -22,6 +22,7 @@
 
   G.Input = {
     touch,
+    yaw: 0, // giro de la cámara 3D (radianes); 0 en las salas 2D
     JOY_MAX,
 
     axis() {
@@ -37,6 +38,12 @@
       }
       const len = Math.hypot(x, y);
       if (len > 1) { x /= len; y /= len; }
+      // En 3D la cámara puede estar girada: «arriba» en pantalla es hacia donde mira la cámara
+      if (G.Input.yaw) {
+        const c = Math.cos(G.Input.yaw), s = Math.sin(G.Input.yaw);
+        const rx = x * c + y * s, ry = -x * s + y * c;
+        x = rx; y = ry;
+      }
       return { x, y };
     },
 

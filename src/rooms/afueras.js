@@ -287,6 +287,7 @@
       room.solid(L.x - 2, L.y - 2, 4, 2);
       room.objects.push({
         sortY: L.y,
+        bb: [L.x - 6, L.y - 38, L.x + 7, L.y + 2], anim: true,
         draw(g, t) {
           const x = L.x, y = L.y;
           ell(g, x + 1, y, 4, 1, SN.sh);
@@ -328,6 +329,7 @@
       room.solid(x - 8, y - 4, 16, 6);
       room.objects.push({
         sortY: y,
+        bb: [x - 13, y - 42, x + 13, y + 6], anim: true,
         draw(g, t) {
           ell(g, x, y, 11, 4, 'rgba(60,40,30,0.35)');
           ell(g, x, y - 1, 9, 3, '#3a2a22');                                  // ceniza bajo la nieve
@@ -355,6 +357,7 @@
         room.solid(lx, ly - 4, len, 4);
         room.objects.push({
           sortY: ly,
+          bb: [lx - 1, ly - 6, lx + len + 1, ly + 2],
           draw(g) {
             ell(g, lx + len / 2, ly + 1, len / 2 + 1, 1, SN.sh);
             rect(g, lx, ly - 5, len, 5, OL);
@@ -376,6 +379,7 @@
       room.solid(x - 6, y - 3, 12, 4);
       room.objects.push({
         sortY: y,
+        bb: [x - 12, y - 30, x + 13, y + 3], anim: true,
         draw(g, t) {
           ell(g, x + 2, y, 8, 2, SN.sh);
           ell(g, x, y - 5, 7, 5, OL); ell(g, x, y - 5, 6, 4, '#f4f8fb'); ell(g, x + 2, y - 4, 3, 2, '#d6e2ee');
@@ -401,6 +405,7 @@
       room.solid(x - 11, y - 7, 22, 8);
       room.objects.push({
         sortY: y,
+        bb: [x - 14, y - 32, x + 16, y + 5],
         draw(g) {
           ell(g, x + 2, y + 1, 13, 3, SN.sh);
           ell(g, x, y - 3, 11, 5, OL);
@@ -428,6 +433,7 @@
       room.solid(x - 11, y - 4, 22, 4);
       room.objects.push({
         sortY: y,
+        bb: [x - 12, y - 14, x + 12, y + 2],
         draw(g) {
           ell(g, x + 1, y + 1, 12, 1, SN.sh);
           rect(g, x - 10, y - 3, 2, 4, OL); rect(g, x + 8, y - 3, 2, 4, OL);
@@ -448,6 +454,7 @@
       room.solid(x - 10, y - 8, 20, 8);
       room.objects.push({
         sortY: y,
+        bb: [x - 11, y - 16, x + 12, y + 3],
         draw(g) {
           ell(g, x + 1, y + 1, 11, 2, SN.sh);
           rect(g, x - 10, y - 12, 20, 12, OL);
@@ -469,6 +476,7 @@
       room.solid(x - 2, y - 2, 4, 2);
       room.objects.push({
         sortY: y,
+        bb: [x - 13, y - 21, x + 10, y + 1],
         draw(g) {
           ell(g, x + 1, y, 4, 1, SN.sh);
           rect(g, x - 1, y - 20, 3, 20, OL); rect(g, x, y - 19, 1, 19, '#6b4426');
@@ -506,7 +514,8 @@
     }
     for (const t of trees) {
       if (t.y < WH - T && t.y > 2 * T && t.x < WW - T) room.solid(t.x - 3, t.y - 3, 6, 3);
-      room.objects.push({ sortY: t.y, draw(g) { pine(g, t.x, t.y, t.h, t.dark); } });
+      const tw = Math.max(5, Math.round(t.h * 0.4));
+      room.objects.push({ sortY: t.y, bb: [t.x - tw - 3, t.y - t.h - 6, t.x + tw + 7, t.y + 2], draw(g) { pine(g, t.x, t.y, t.h, t.dark); } });
     }
     const someTree = trees.find((t) => t.y > 4 * T && t.y < 9 * T && t.x > 8 * T && t.x < 15 * T) || trees[trees.length - 1];
     room.interact('Abeto', '«die Tanne» = el abeto.\n«der Wald» = el bosque · «der Baum» = el árbol.', someTree.x, someTree.y - 2, 16);
@@ -555,6 +564,23 @@
         }
       },
     });
+
+    // --- Datos para el modo 3D (src/world3d.js): fuera, el mundo se vuelve 3D con texturas 2D ---
+    room.mode3d = true;
+    room.w3d = {
+      FW, DY0, DY1, DCY,
+      prints,
+      pine,
+      windows: [[4 * T, 6 * T - 6], [16 * T, 18 * T - 6]],
+      lights: [
+        ...LAMPS.map((L) => ({ x: L.x, z: L.y, h: 31, color: 0xffbe6e, intensity: 1.15, distance: 115, glow: 26, flicker: 0.05 })),
+        { x: CAMP.x, z: CAMP.y, h: 12, color: 0xff8a3c, intensity: 1.7, distance: 160, glow: 46, flicker: 0.18 },
+        { x: FW + 8, z: DCY, h: 20, color: 0xffb45a, intensity: 1.1, distance: 80 },
+        { x: FW + 6, z: DY1 + 8, h: 26, color: 0xffc070, intensity: 1.1, distance: 90, glow: 16, flicker: 0.04 },
+        { x: FW + 6, z: 5 * T, h: 22, color: 0xffbe6e, intensity: 0.8, distance: 70 },
+        { x: FW + 6, z: 17 * T, h: 22, color: 0xffbe6e, intensity: 0.8, distance: 70 },
+      ],
+    };
 
     return room;
   };
