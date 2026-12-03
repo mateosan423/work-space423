@@ -362,22 +362,28 @@
     if (hurt) return; // parpadea al recibir un golpe
     G.drawCharacter(c, x, y, 'right', 0, false, G.palettes.player);
     const cx = x + 3, cy = y - 8, R = 7;
-    const pull = st.bowT > 0 ? Math.min(1, st.bowT / 0.12) : 0;
-    const glow = 0.55 + 0.25 * Math.sin(t * 4);
+    // Lista para disparar: cuerda tensa con una flecha cargada. Al soltar: la cuerda vibra y no hay flecha.
+    const rel = st.bowT > 0 ? st.bowT / 0.25 : 0;
+    const glow = (0.55 + 0.25 * Math.sin(t * 4)) * (1 + rel * 1.5);
     for (let a = -1.25; a <= 1.25; a += 0.12) {
       const px = Math.round(cx + Math.cos(a) * R), py = Math.round(cy + Math.sin(a) * R);
       rect(c, px - 1, py - 1, 3, 3, `rgba(120,215,255,${(0.22 * glow).toFixed(2)})`);
     }
     for (let a = -1.25; a <= 1.25; a += 0.1) rect(c, Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 1, 1, '#fff6c8');
     const sx = Math.round(cx + Math.cos(1.25) * R), top = Math.round(cy - Math.sin(1.25) * R), bot = Math.round(cy + Math.sin(1.25) * R);
-    const nock = sx - Math.round(pull * 3);
+    const nock = rel > 0 ? sx + Math.round(Math.sin(rel * 45) * rel * 3) : sx - 3;
     for (let yy = top; yy <= bot; yy++) {
       const k = 1 - Math.abs(yy - cy) / (cy - top);
-      rect(c, Math.round(sx + (nock - sx) * k), yy, 1, 1, 'rgba(200,240,255,0.85)');
+      rect(c, Math.round(sx + (nock - sx) * k), yy, 1, 1, rel > 0 ? '#ffffff' : 'rgba(200,240,255,0.85)');
     }
-    if (pull > 0) {
-      rect(c, nock, cy, 10, 1, '#fff6c8');
-      rect(c, nock + 10, cy - 1, 2, 3, '#bff0ff');
+    if (rel === 0) {
+      // Flecha cargada que late suavemente
+      const pulse = Math.floor(t * 6) % 2;
+      rect(c, nock, cy, 11, 1, '#fff6c8');
+      rect(c, nock, cy, 3, 1, '#9fe6ff');
+      rect(c, nock + 11, cy - 1, 1, 3, '#bff0ff');
+      rect(c, nock + 12, cy, 1, 1, '#ffffff');
+      if (pulse) rect(c, nock + 13, cy, 1, 1, 'rgba(255,255,255,0.6)');
     }
   }
 
@@ -408,7 +414,7 @@
 
   function newState() {
     return {
-      hp: MAX_HP, wave: -1, queue: [], spawnT: 0, enemies: [], arrows: [], parts: [], snow: [],
+      hp: MAX_HP, wave: -1, queue: [], spawnT: 0, enemies: [], arrows: [], parts: [], fx: [], snow: [],
       phase: 'intro', bannerT: 0, t: 0, kills: 0, words: 0, shots: 0, hits: 0, streak: 0, best: 0,
       used: new Set(), wrongs: new Set(), missed: new Map(), bowT: 0, hurtT: 0, shake: 0,
     };
@@ -506,7 +512,7 @@
     st.streak++;
     st.best = Math.max(st.best, st.streak);
     st.bowT = 0.25;
-    st.arrows.push({ x: PLAYER.x + 12, y: PLAYER.y - 8, e: target, t: 0 });
+    launchArrow(target);
     G.Sfx.shoot();
     message('', '');
     hud();
@@ -575,6 +581,181 @@
   // ---------------------------------------------------------------------------
   // Partículas y textos flotantes
   // ---------------------------------------------------------------------------
+  // ---------------------------------------------------------------------------
+  // Flecha de luz: sale con un destello, vuela en arco acelerando con una estela
+  // de luz y estalla al impactar (onda expansiva + rayos + chispas)
+  // ---------------------------------------------------------------------------
+  const ARROW_COLS = ['#ffffff', '#fff3a0', '#ffd34a', '#7fe0ff', '#3fb4ff', '#4f7dff', '#7a5cff'];
+
+  function launchArrow(target) {
+    const sx = PLAYER.x + 12, sy = PLAYER.y - 8;
+    const tx = target.x, ty = target.y - target.T.h * 0.55;
+    const dist = Math.hypot(tx - sx, ty - sy);
+    st.arrows.push({
+      sx, sy, x: sx, y: sy, e: target, t: 0,
+      dur: Math.max(0.2, Math.min(0.5, dist / 300)),
+      lift: -(14 + Math.random() * 12) * Math.min(1, dist / 120), // altura del arco
+      trail: [], dx: 1, dy: 0, spin: Math.random() * 4,
+    });
+    // Destello al soltar la cuerda
+    st.fx.push({ kind: 'ring', x: sx, y: sy, t: 0, dur: 0.22, r0: 1, r1: 9, col: '90,200,255' });
+    st.fx.push({ kind: 'flash', x: sx, y: sy, t: 0, dur: 0.15, r: 22, col: '170,225,255' });
+    for (let i = 0; i < 10; i++) {
+      const a = (Math.random() - 0.5) * 1.4, v = 40 + Math.random() * 60;
+      st.parts.push({ x: sx, y: sy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.18 + Math.random() * 0.2, max: 0.38, col: ARROW_COLS[i % 4], gr: 0, drag: 6 });
+    }
+  }
+
+  function arrowImpact(x, y, big) {
+    st.fx.push({ kind: 'ring', x, y, t: 0, dur: 0.32, r0: 2, r1: big ? 20 : 15, col: '90,200,255' });
+    st.fx.push({ kind: 'ring', x, y, t: -0.06, dur: 0.36, r0: 1, r1: big ? 13 : 9, col: '255,211,74' });
+    st.fx.push({ kind: 'rays', x, y, t: 0, dur: 0.26, len: big ? 16 : 12, n: 8, rot: Math.random() });
+    st.fx.push({ kind: 'flash', x, y, t: 0, dur: 0.22, r: big ? 40 : 30, col: '200,240,255' });
+    for (let i = 0; i < 18; i++) {
+      const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 70;
+      st.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 25, life: 0.35 + Math.random() * 0.45, max: 0.8, col: ARROW_COLS[i % ARROW_COLS.length], gr: 70, drag: 2, tw: true });
+    }
+  }
+
+  function updateArrows(dt) {
+    for (let i = st.arrows.length - 1; i >= 0; i--) {
+      const a = st.arrows[i], e = a.e;
+      const alive = st.enemies.includes(e);
+      a.t += dt;
+      const p = Math.min(1, a.t / a.dur);
+      const u = Math.pow(p, 1.35); // acelera
+      // Curva cuadrática hacia la posición actual del enemigo (le sigue si se mueve)
+      const tx = e.x, ty = e.y - e.T.h * 0.55;
+      const mx = (a.sx + tx) / 2, my = (a.sy + ty) / 2 + a.lift;
+      const nx = (1 - u) * (1 - u) * a.sx + 2 * (1 - u) * u * mx + u * u * tx;
+      const ny = (1 - u) * (1 - u) * a.sy + 2 * (1 - u) * u * my + u * u * ty;
+      const ddx = nx - a.x, ddy = ny - a.y, dl = Math.hypot(ddx, ddy);
+      if (dl > 0.01) { a.dx = ddx / dl; a.dy = ddy / dl; }
+      a.x = nx; a.y = ny;
+      a.trail.push({ x: nx, y: ny });
+      if (a.trail.length > 22) a.trail.shift();
+      // Chispas que se desprenden y titilan
+      if (Math.random() < 0.9) {
+        st.parts.push({ x: a.x - a.dx * 3, y: a.y - a.dy * 3, vx: -a.dx * 12 + (Math.random() - 0.5) * 18, vy: -a.dy * 12 + (Math.random() - 0.5) * 18 - 6, life: 0.3 + Math.random() * 0.35, max: 0.65, col: ARROW_COLS[1 + Math.floor(Math.random() * 5)], gr: -8, drag: 3, tw: true });
+      }
+      if (p >= 1 || !alive) {
+        st.arrows.splice(i, 1);
+        if (alive) { arrowImpact(a.x, a.y, e.type === 'chief'); hit(e); }
+        else arrowImpact(a.x, a.y, false);
+      }
+    }
+    for (let i = st.fx.length - 1; i >= 0; i--) {
+      const f = st.fx[i];
+      f.t += dt;
+      if (f.t >= f.dur) st.fx.splice(i, 1);
+    }
+  }
+
+  // Línea de píxeles entre dos puntos
+  function pxLine(c, x0, y0, x1, y1, col, w) {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+    for (let k = 0; k <= n; k++) {
+      const x = Math.round(x0 + ((x1 - x0) * k) / n), y = Math.round(y0 + ((y1 - y0) * k) / n);
+      rect(c, x - (w > 1 ? 1 : 0), y - (w > 1 ? 1 : 0), w, w, col);
+    }
+  }
+
+  function drawArrows(c, t) {
+    for (const a of st.arrows) {
+      // Estela: de blanco (cerca de la punta) a azul violeta (cola), cada vez más fina y transparente
+      const tr = a.trail, n = tr.length;
+      for (let k = n - 1; k > 0; k--) {
+        const age = (n - 1 - k) / 21;
+        const ci = Math.min(ARROW_COLS.length - 1, Math.floor(age * ARROW_COLS.length));
+        const al = Math.max(0, 1 - age * 1.05);
+        c.globalAlpha = al;
+        pxLine(c, tr[k - 1].x, tr[k - 1].y, tr[k].x, tr[k].y, ARROW_COLS[ci], age < 0.3 ? 2 : 1);
+        // Halo ondulante alrededor de la estela
+        if (age > 0.1 && age < 0.8 && k % 2 === 0) {
+          const off = Math.sin(t * 30 + k) * 2;
+          rect(c, Math.round(tr[k].x - a.dy * off), Math.round(tr[k].y + a.dx * off), 1, 1, '#bff0ff');
+        }
+      }
+      c.globalAlpha = 1;
+      // Asta de luz y punta
+      const hx = Math.round(a.x), hy = Math.round(a.y);
+      for (let k = 1; k <= 5; k++) rect(c, Math.round(a.x - a.dx * k), Math.round(a.y - a.dy * k), 1, 1, k < 3 ? '#ffffff' : '#fff6c8');
+      rect(c, Math.round(a.x + a.dx), Math.round(a.y + a.dy), 1, 1, '#ffffff');
+      // Estrella de cuatro puntas que gira (alterna + y ×)
+      const s = 2 + (Math.floor((t + a.spin) * 20) % 2);
+      rect(c, hx - 1, hy - 1, 2, 2, '#ffffff');
+      if (Math.floor((t + a.spin) * 12) % 2 === 0) {
+        rect(c, hx - s, hy, s * 2, 1, 'rgba(255,255,255,0.9)');
+        rect(c, hx, hy - s, 1, s * 2, 'rgba(255,255,255,0.9)');
+      } else {
+        for (let k = 1; k < s; k++) {
+          rect(c, hx - k, hy - k, 1, 1, '#bff0ff'); rect(c, hx + k, hy - k, 1, 1, '#bff0ff');
+          rect(c, hx - k, hy + k, 1, 1, '#bff0ff'); rect(c, hx + k, hy + k, 1, 1, '#bff0ff');
+        }
+      }
+    }
+    // Ondas expansivas y rayos de impacto
+    for (const f of st.fx) {
+      if (f.t < 0) continue;
+      const p = f.t / f.dur, ease = 1 - Math.pow(1 - p, 3);
+      if (f.kind === 'ring') {
+        const r = f.r0 + (f.r1 - f.r0) * ease, al = (1 - p) * 0.95;
+        const steps = Math.max(12, Math.round(r * 6));
+        for (let k = 0; k < steps; k++) {
+          const an = (k / steps) * Math.PI * 2;
+          rect(c, Math.round(f.x + Math.cos(an) * r), Math.round(f.y + Math.sin(an) * r * 0.8), 1, 1, `rgba(${f.col},${al.toFixed(2)})`);
+        }
+      } else if (f.kind === 'rays') {
+        const al = 1 - p;
+        for (let k = 0; k < f.n; k++) {
+          const an = ((k + f.rot) / f.n) * Math.PI * 2;
+          const r0 = 3 + f.len * ease * 0.5, r1 = 3 + f.len * ease * (k % 2 ? 0.7 : 1);
+          c.globalAlpha = al;
+          pxLine(c, f.x + Math.cos(an) * r0, f.y + Math.sin(an) * r0, f.x + Math.cos(an) * r1, f.y + Math.sin(an) * r1, k % 2 ? '#3fb4ff' : '#ffd34a', 1);
+        }
+        c.globalAlpha = 1;
+      }
+    }
+  }
+
+  // Brillos aditivos (se dibujan en modo «lighter»)
+  function drawArrowLight(c) {
+    for (const a of st.arrows) {
+      const ag = c.createRadialGradient(a.x, a.y, 0, a.x, a.y, 20);
+      ag.addColorStop(0, 'rgba(190,235,255,0.55)');
+      ag.addColorStop(0.4, 'rgba(120,190,255,0.18)');
+      ag.addColorStop(1, 'rgba(120,190,255,0)');
+      c.fillStyle = ag;
+      c.fillRect(a.x - 20, a.y - 20, 40, 40);
+      // luz tenue a lo largo de la estela
+      for (let k = 0; k < a.trail.length; k += 4) {
+        const q = a.trail[k], r = 4 + k * 0.5;
+        const tg = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, r);
+        tg.addColorStop(0, `rgba(140,200,255,${(0.05 + k * 0.012).toFixed(3)})`);
+        tg.addColorStop(1, 'rgba(140,200,255,0)');
+        c.fillStyle = tg;
+        c.fillRect(q.x - r, q.y - r, r * 2, r * 2);
+      }
+    }
+    for (const f of st.fx) {
+      if (f.kind !== 'flash' || f.t < 0) continue;
+      const al = 1 - f.t / f.dur;
+      const fg2 = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+      fg2.addColorStop(0, `rgba(${f.col},${(0.45 * al).toFixed(2)})`);
+      fg2.addColorStop(1, `rgba(${f.col},0)`);
+      c.fillStyle = fg2;
+      c.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2);
+    }
+    if (st.bowT > 0) {
+      const bx = PLAYER.x + 6, by = PLAYER.y - 8, al = st.bowT / 0.25;
+      const bg2 = c.createRadialGradient(bx, by, 0, bx, by, 16);
+      bg2.addColorStop(0, `rgba(170,225,255,${(0.4 * al).toFixed(2)})`);
+      bg2.addColorStop(1, 'rgba(170,225,255,0)');
+      c.fillStyle = bg2;
+      c.fillRect(bx - 16, by - 16, 32, 32);
+    }
+  }
+
   function burst(x, y, cols, n, sp) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = sp * (0.4 + Math.random() * 0.8);
@@ -653,24 +834,12 @@
       }
     }
 
-    for (let i = st.arrows.length - 1; i >= 0; i--) {
-      const a = st.arrows[i], e = a.e;
-      const tx = e.x, ty = e.y - e.T.h * 0.55;
-      const dx = tx - a.x, dy = ty - a.y, d = Math.hypot(dx, dy);
-      a.t += dt;
-      const v = 320 * dt;
-      if (d <= v + 2 || !st.enemies.includes(e)) {
-        st.arrows.splice(i, 1);
-        if (st.enemies.includes(e)) hit(e);
-        continue;
-      }
-      a.x += (dx / d) * v; a.y += (dy / d) * v; a.dx = dx / d; a.dy = dy / d;
-      if (Math.random() < 0.8) st.parts.push({ x: a.x, y: a.y, vx: (Math.random() - 0.5) * 8, vy: (Math.random() - 0.5) * 8, life: 0.25, col: Math.random() < 0.5 ? '#fff6c8' : '#9fe6ff', gr: 0 });
-    }
+    updateArrows(dt);
 
     for (let i = st.parts.length - 1; i >= 0; i--) {
       const p = st.parts[i];
       p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.gr * dt;
+      if (p.drag) { const k = Math.max(0, 1 - p.drag * dt); p.vx *= k; p.vy *= k; }
       if (p.life <= 0) st.parts.splice(i, 1);
     }
   }
@@ -683,11 +852,18 @@
     const list = st.enemies.map((e) => ({ y: e.y, d: () => (e.type === 'goblin' ? drawGoblin(g, Math.round(e.x + e.kx), Math.round(e.y), e) : drawOrc(g, Math.round(e.x + e.kx), Math.round(e.y), e, e.type === 'chief')) }));
     list.push({ y: PLAYER.y, d: () => drawHero(g, t) }, { y: PLAYER.y - 6, d: () => drawBrazier(g, t) });
     list.sort((a, b) => a.y - b.y).forEach((o) => o.d());
-    for (const a of st.arrows) {
-      const dx = a.dx || 1, dy = a.dy || 0;
-      for (let k = 0; k < 7; k++) rect(g, Math.round(a.x - dx * k), Math.round(a.y - dy * k), 1, 1, k < 2 ? '#ffffff' : k < 4 ? '#fff6c8' : '#9fe6ff');
+    for (const p of st.parts) {
+      if (p.tw && Math.random() < 0.25) continue; // titilan
+      if (p.max) g.globalAlpha = Math.min(1, (p.life / p.max) * 1.6);
+      rect(g, Math.round(p.x), Math.round(p.y), 1, 1, p.col);
+      // las chispas más jóvenes brillan en cruz
+      if (p.tw && p.max && p.life / p.max > 0.7) {
+        rect(g, Math.round(p.x) - 1, Math.round(p.y), 3, 1, 'rgba(255,255,255,0.5)');
+        rect(g, Math.round(p.x), Math.round(p.y) - 1, 1, 3, 'rgba(255,255,255,0.5)');
+      }
+      g.globalAlpha = 1;
     }
-    for (const p of st.parts) rect(g, Math.round(p.x), Math.round(p.y), 1, 1, p.col);
+    drawArrows(g, t);
     g.drawImage(fg, 0, 0);
     for (const s of st.snow) rect(g, Math.round(s.x), Math.round(s.y), s.s, s.s, s.s > 1 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.75)');
     g.drawImage(shade, 0, 0);
@@ -699,13 +875,7 @@
     grd.addColorStop(1, 'rgba(255,150,60,0)');
     g.fillStyle = grd;
     g.fillRect(0, 0, W, H);
-    for (const a of st.arrows) {
-      const ag = g.createRadialGradient(a.x, a.y, 0, a.x, a.y, 14);
-      ag.addColorStop(0, 'rgba(150,220,255,0.35)');
-      ag.addColorStop(1, 'rgba(150,220,255,0)');
-      g.fillStyle = ag;
-      g.fillRect(a.x - 14, a.y - 14, 28, 28);
-    }
+    drawArrowLight(g);
     g.globalCompositeOperation = 'source-over';
 
     // Temblor de pantalla al recibir un golpe
