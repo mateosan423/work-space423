@@ -62,6 +62,9 @@
   G.Sfx = {
     // Batalla
     shoot() { sweep(380, 1500, 0, 0.12, 'triangle', 0.06); noise(0, 0.06, 0.05, 4000); },
+    throwSpin() { noise(0, 0.1, 0.06, 1200); noise(0.12, 0.1, 0.05, 1400); noise(0.24, 0.1, 0.04, 1600); sweep(500, 260, 0, 0.3, 'triangle', 0.025); },
+    clang() { tone(1180, 0, 0.18, 'square', 0.03); tone(1770, 0, 0.25, 'triangle', 0.025); noise(0, 0.05, 0.08, 3000); },
+    catchIt() { tone(660, 0, 0.06, 'square', 0.03); tone(990, 0.05, 0.1, 'triangle', 0.03); },
     hit() { noise(0, 0.12, 0.14, 600); tone(140, 0, 0.1, 'square', 0.04); },
     die() { sweep(260, 70, 0, 0.35, 'sawtooth', 0.035); noise(0.05, 0.2, 0.06, 800); },
     hurt() { noise(0, 0.2, 0.18, 300); sweep(200, 90, 0, 0.25, 'square', 0.05); },

@@ -34,10 +34,107 @@
     g: '#9aa0a8', c: '#b8d8ff', P: '#efe6cf', p: '#b89c6a', l: '#6b5a40', b: '#7a2a20', B: '#4a1812',
     C: '#2f6f9f', f: '#d8d8d8', S: '#8b5a32', E: '#3f7a3a', V: '#6a3f9b', v: '#9a6fd0',
   };
+  // ---------------------------------------------------------------------------
+  // Hackbeil (cuchilla arrojadiza). Se define con formas (hoja, abrazadera dorada, mango)
+  // en coordenadas locales y se rasteriza a píxeles para cada ángulo, con contorno de 1 px:
+  // así cada rotación del giro de bumerán queda limpia, sin deformarse.
+  // ---------------------------------------------------------------------------
+  const CLEAVER_PAL = {
+    O: '#120a06', w: '#f2f5f9', s: '#aab1bc', m: '#8d95a1', d: '#636a75', e: '#dfe7ef',
+    Y: '#e0ad28', y: '#9a6f12', h: '#7a4322', H: '#4a2612',
+  };
+  const CS = 19, CC = CS / 2; // tamaño del lienzo y centro
+  // Color del punto local (u a lo largo del arma, v perpendicular; v negativo = lomo)
+  function cleaverPx(u, v) {
+    if (u >= -0.5 && u <= 6.5 && v >= -3.6 && v <= 2.6) {            // hoja
+      if (Math.hypot(u - 4.7, v + 1.9) < 0.75) return null;           // agujero para colgarla
+      if (v < -2.6) return 'w';                                       // lomo brillante
+      if (v > 1.6) return 'e';                                        // filo
+      if (v > 0.6) return 'd';
+      return u > 4.5 ? 'm' : 's';
+    }
+    if (u >= -1.7 && u < -0.5 && v >= -1.7 && v <= 1.7) return v > 0.6 ? 'y' : 'Y'; // abrazadera
+    if (u >= -7.2 && u < -1.7 && v >= -1.15 && v <= 1.15) return v > 0.2 ? 'H' : 'h'; // mango
+    return null;
+  }
+  let cleaverRot = null;
+  function rasterCleaver(angle) {
+    const grid = [];
+    const ca = Math.cos(angle), sa = Math.sin(angle);
+    for (let y = 0; y < CS; y++) {
+      grid.push([]);
+      for (let x = 0; x < CS; x++) {
+        const dx = x + 0.5 - CC, dy = y + 0.5 - CC;
+        grid[y].push(cleaverPx(dx * ca + dy * sa, -dx * sa + dy * ca)); // rotación inversa
+      }
+    }
+    const c = document.createElement('canvas');
+    c.width = c.height = CS;
+    const g = c.getContext('2d');
+    for (let y = 0; y < CS; y++) {
+      for (let x = 0; x < CS; x++) {
+        let k = grid[y][x];
+        if (!k) {
+          const n = (yy, xx) => grid[yy] && grid[yy][xx];
+          if (n(y - 1, x) || n(y + 1, x) || n(y, x - 1) || n(y, x + 1)) k = 'O'; // contorno
+          else continue;
+        }
+        g.fillStyle = CLEAVER_PAL[k];
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+    return c;
+  }
+  function cleaverFrames() {
+    if (!cleaverRot) cleaverRot = Array.from({ length: 16 }, (_, i) => rasterCleaver((i * Math.PI) / 8));
+    return cleaverRot;
+  }
+  // Frame para un ángulo cualquiera (radianes); se dibuja centrado: drawImage(img, x - 9, y - 9)
+  const cleaverAt = (rot) => cleaverFrames()[((Math.round(rot / (Math.PI / 8)) % 16) + 16) % 16];
+
+  // Arma en la mano del personaje (mirando a la derecha; x, y = pies)
+  function drawHeld(g, x, y, t, weapon) {
+    if (weapon === 'hackbeil') {
+      const bob = Math.round(Math.sin(t * 3) * 0.6);
+      // empuñada: el mango en la mano y la hoja hacia arriba, en diagonal
+      g.drawImage(cleaverAt(-Math.PI / 4), x + 7 - 9, y - 10 - 9 + bob);
+      return;
+    }
+    // Arco de luz sencillo
+    const cx = x + 3, cy = y - 8, R = 7;
+    for (let a = -1.25; a <= 1.25; a += 0.1) G.px.rect(g, Math.round(cx + Math.cos(a) * R), Math.round(cy + Math.sin(a) * R), 1, 1, '#fff6c8');
+    const sx = Math.round(cx + Math.cos(1.25) * R);
+    for (let yy = Math.round(cy - Math.sin(1.25) * R); yy <= Math.round(cy + Math.sin(1.25) * R); yy++) G.px.rect(g, sx, yy, 1, 1, 'rgba(200,240,255,0.85)');
+  }
+
+  // Icono girado del Hackbeil (como en un inventario clásico: en diagonal)
+  function cleaverIcon() {
+    const c = document.createElement('canvas');
+    c.width = c.height = CS;
+    const g = c.getContext('2d');
+    g.drawImage(cleaverAt(-Math.PI / 4), 0, 0);
+    return c;
+  }
+
+  // Pechera de acero: se ve sobre el personaje cambiando los colores de la camisa
+  const ARMOR_PAL = { O: '#120a06', s: '#d4d9e0', g: '#9aa1ab', d: '#5d636d', Y: '#d8a520', y: '#8a6510' };
+
   const ITEMS = {
     bogen: {
-      de: 'Lichtbogen', es: 'Arco de luz', desc: 'Dispara flechas de luz cuando escribes bien la palabra. Tu arma de siempre.', rarity: 'rare', equip: true,
+      de: 'Lichtbogen', es: 'Arco de luz', desc: 'Dispara flechas de luz que vuelan en arco y estallan al impactar.', rarity: 'rare', slot: 'weapon',
+      attack: 'Flecha de luz en arco',
       icon: ['..OO......', '.OYYO..s..', '.O.YYO.s..', '....OYOs..', '.....OYs..', '.....OYs..', '....OYOs..', '.O.YYO.s..', '.OYYO..s..', '..OO......'],
+    },
+    hackbeil: {
+      de: 'Hackbeil', es: 'Cuchilla arrojadiza', desc: 'Una cuchilla de carnicero pesada y bien afilada. La lanzas girando como un bumerán y vuelve sola a tu mano.', rarity: 'epic', slot: 'weapon',
+      attack: 'Lanzamiento bumerán: va girando y vuelve',
+      canvas: cleaverIcon,
+    },
+    brustpanzer: {
+      de: 'Stahlbrustpanzer', es: 'Pechera de acero', desc: 'Una coraza de placas con remaches dorados. Los golpes de los orcos duelen menos.', rarity: 'rare', slot: 'chest',
+      armor: 5,
+      pal: ARMOR_PAL,
+      icon: ['.OOO..OOO.', 'OsgsOOsgsO', 'OsgggggssO', '.OsgYYgsO.', '.OsgggsgO.', '.OsgYYgsO.', '.OsgggggO.', '.OddddddO.', '..OOOOOO..', '..........'],
     },
     trank: {
       de: 'Heiltrank', es: 'Poción de vida', desc: 'Una poción roja que huele a canela. Algún día te curará en la batalla.', rarity: 'common',
@@ -79,7 +176,8 @@
 
   const iconCache = {};
   function iconURL(id) {
-    if (!iconCache[id]) iconCache[id] = G.px.sprite(ITEMS[id].icon, ICON_PAL).toDataURL();
+    const it = ITEMS[id];
+    if (!iconCache[id]) iconCache[id] = (it.canvas ? it.canvas() : G.px.sprite(it.icon, it.pal || ICON_PAL)).toDataURL();
     return iconCache[id];
   }
   const iconImg = (id, cls = '') => `<img class="hr-icon ${cls}" src="${iconURL(id)}" alt="${ITEMS[id].de}" />`;
@@ -96,10 +194,38 @@
     d.done = Object.assign({ facil: 0, normal: 0, dificil: 0, ruhig: 0 }, d.done);
     d.log = d.log || [];
     d.achievements = d.achievements || {};
+    // Equipo nuevo: todos los jugadores reciben la cuchilla y la pechera
+    for (const id of ['bogen', 'hackbeil', 'brustpanzer']) if (!d.items[id]) d.items[id] = 1;
+    d.equip = Object.assign({ weapon: 'bogen', chest: null }, d.equip);
     return d;
   }
   const data = load();
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* sin almacenamiento */ } };
+
+  // ---------------------------------------------------------------------------
+  // Equipo
+  // ---------------------------------------------------------------------------
+  const SLOTS_EQ = { weapon: { de: 'Waffe', es: 'Arma' }, chest: { de: 'Brust', es: 'Pecho' } };
+  const equipped = () => ({ ...data.equip });
+  function equip(id) {
+    const it = ITEMS[id];
+    if (!it || !it.slot || !(data.items[id] > 0)) return;
+    data.equip[it.slot] = id;
+    save();
+  }
+  function unequip(slot) {
+    if (slot === 'weapon') return; // siempre llevas un arma
+    data.equip[slot] = null;
+    save();
+  }
+  const armor = () => (data.equip.chest ? ITEMS[data.equip.chest].armor || 0 : 0);
+  const damageTaken = (base) => Math.max(1, base - armor());
+
+  // La pechera se ve en el personaje en todas partes (taberna, menús, batalla):
+  // G.palettes.player devuelve la paleta con armadura cuando está equipada
+  const basePal = G.palettes.player;
+  const armoredPal = { ...basePal, B: '#9aa1ab', L: '#d4d9e0', D: '#5d636d', K: '#d8a520' };
+  Object.defineProperty(G.palettes, 'player', { configurable: true, get: () => (data.equip.chest ? armoredPal : basePal) });
 
   // Nivel y avance a partir de la EXP total
   function levelInfo(xp = data.xp) {
@@ -192,8 +318,8 @@
   // ---------------------------------------------------------------------------
   // Panel «Held»: Stufe (nivel) · Inventar · Erfolge
   // ---------------------------------------------------------------------------
-  const TABS = [['stufe', 'Stufe', 'Nivel'], ['inventar', 'Inventar', 'Inventario'], ['erfolge', 'Erfolge', 'Logros']];
-  let root, body, face, raf = 0, isOpen = false, closing = false, tab = 'stufe', selItem = 'bogen';
+  const TABS = [['stufe', 'Stufe', 'Nivel'], ['ausruestung', 'Ausrüstung', 'Equipo'], ['inventar', 'Inventar', 'Inventario'], ['erfolge', 'Erfolge', 'Logros']];
+  let root, body, face, doll, raf = 0, isOpen = false, closing = false, tab = 'stufe', selItem = 'bogen';
 
   function build() {
     root = document.createElement('div');
@@ -207,7 +333,7 @@
         <div class="hr-top"></div>
         <nav class="hr-tabs">${TABS.map(([id, de, es], i) => `<button class="hr-tab" data-tab="${id}"><kbd>${i + 1}</kbd>${de}<small>${es}</small></button>`).join('')}</nav>
         <div class="hr-body"></div>
-        <footer class="pr-keys"><b>1</b>·<b>2</b>·<b>3</b> pestañas · <b>I</b> / <b>Esc</b> cerrar</footer>
+        <footer class="pr-keys"><b>1</b>–<b>4</b> pestañas · <b>I</b> / <b>Esc</b> cerrar</footer>
       </section>`;
     document.body.appendChild(root);
     body = root.querySelector('.hr-body');
@@ -216,13 +342,17 @@
       if (t) { G.Sfx.click(); setTab(t.dataset.tab); return; }
       const it = e.target.closest('[data-item]');
       if (it) { G.Sfx.click(); selItem = it.dataset.item; render(); return; }
+      const eq = e.target.closest('[data-equip]');
+      if (eq) { equip(eq.dataset.equip); G.Sfx.clank(); flashDoll(); render(); return; }
+      const uq = e.target.closest('[data-unequip]');
+      if (uq) { unequip(uq.dataset.unequip); G.Sfx.clank(true); render(); return; }
       if (e.target.closest('[data-act=close]') || e.target.classList.contains('pr-backdrop')) { G.Sfx.click(); close(); }
     });
     addEventListener('keydown', (e) => {
       if (!isOpen || closing) return;
       const k = e.key.toLowerCase();
       if (k === 'escape' || k === 'i') { e.preventDefault(); close(); }
-      else if (k >= '1' && k <= '3') { G.Sfx.click(); setTab(TABS[+k - 1][0]); }
+      else if (k >= '1' && k <= '4') { G.Sfx.click(); setTab(TABS[+k - 1][0]); }
     });
   }
 
@@ -244,7 +374,8 @@
   function render() {
     renderTop();
     root.querySelectorAll('.hr-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    body.innerHTML = tab === 'stufe' ? tabStufe() : tab === 'inventar' ? tabInventar() : tabErfolge();
+    body.innerHTML = tab === 'stufe' ? tabStufe() : tab === 'ausruestung' ? tabAusruestung() : tab === 'inventar' ? tabInventar() : tabErfolge();
+    doll = body.querySelector('.hr-doll');
     body.scrollTop = 0;
   }
 
@@ -288,7 +419,7 @@
     for (let s = 0; s < SLOTS; s++) {
       const id = owned[s];
       cells.push(id
-        ? `<button class="hr-slot ${ITEMS[id].rarity}${id === selItem ? ' sel' : ''}" data-item="${id}" title="${ITEMS[id].de}">${iconImg(id)}${data.items[id] > 1 ? `<i>${data.items[id]}</i>` : ''}${ITEMS[id].equip ? '<u>E</u>' : ''}</button>`
+        ? `<button class="hr-slot ${ITEMS[id].rarity}${id === selItem ? ' sel' : ''}" data-item="${id}" title="${ITEMS[id].de}">${iconImg(id)}${data.items[id] > 1 ? `<i>${data.items[id]}</i>` : ''}${isEquipped(id) ? '<u>E</u>' : ''}</button>`
         : '<span class="hr-slot empty"></span>');
     }
     const it = selItem && ITEMS[selItem];
@@ -303,13 +434,59 @@
           ${it ? `${iconImg(selItem, 'big')}
             <div class="hr-dname">${it.de}</div>
             <div class="hr-des">${it.es}</div>
-            <div class="hr-rar">${RARITY[it.rarity]}${it.equip ? ' · Equipado' : ''}${data.items[selItem] > 1 ? ` · ×${data.items[selItem]}` : ''}</div>
+            <div class="hr-rar">${RARITY[it.rarity]}${isEquipped(selItem) ? ' · Equipado' : ''}${data.items[selItem] > 1 ? ` · ×${data.items[selItem]}` : ''}</div>
             <p>${it.desc}</p>
+            ${it.slot ? (isEquipped(selItem)
+              ? (it.slot === 'weapon' ? '<button class="pr-btn quiet hr-eqbtn" disabled>Equipado</button>' : `<button class="pr-btn quiet hr-eqbtn" data-unequip="${it.slot}">Quitar</button>`)
+              : `<button class="pr-btn hr-eqbtn" data-equip="${selItem}">Equipar</button>`) : ''}
             <p class="pr-small">${gotAt.length ? `Se consigue al llegar al nivel ${gotAt.join(', ')}.` : 'Lo tienes desde el principio.'}</p>` : ''}
         </div>
       </div>
-      <p class="pr-small">Los objetos se ganan subiendo de nivel. Por ahora son de colección: aún no cambian la batalla.</p>`;
+      <p class="pr-small">Los objetos se ganan subiendo de nivel. Las armas y la armadura se equipan en «Ausrüstung»; el resto, por ahora, es de colección.</p>`;
   }
+
+  const isEquipped = (id) => !!ITEMS[id].slot && data.equip[ITEMS[id].slot] === id;
+
+  // Pestaña de equipo: muñeco del personaje con sus ranuras y la lista de piezas para equipar
+  function tabAusruestung() {
+    const slotBox = (slot) => {
+      const id = data.equip[slot], it = id && ITEMS[id];
+      return `<div class="hr-eqslot ${it ? it.rarity : 'empty'}">
+        <small>${SLOTS_EQ[slot].de} · ${SLOTS_EQ[slot].es}</small>
+        <div class="hr-eqicon">${it ? iconImg(id) : '<span>vacío</span>'}</div>
+        <b>${it ? it.de : '—'}</b>
+      </div>`;
+    };
+    const card = (id) => {
+      const it = ITEMS[id], on = isEquipped(id);
+      const stat = it.slot === 'weapon' ? it.attack : `Armadura +${it.armor}: cada golpe te quita ${20 - it.armor} de vida en vez de 20`;
+      return `<div class="hr-eqcard ${it.rarity}${on ? ' on' : ''}">
+        ${iconImg(id)}
+        <div><b>${it.de}</b><small>${it.es}</small><span>${stat}</span></div>
+        ${on ? (it.slot === 'weapon' ? '<em>Equipado</em>' : `<button class="pr-btn quiet" data-unequip="${it.slot}">Quitar</button>`) : `<button class="pr-btn" data-equip="${id}">Equipar</button>`}
+      </div>`;
+    };
+    const ownedOf = (slot) => Object.keys(ITEMS).filter((id) => ITEMS[id].slot === slot && data.items[id] > 0);
+    const w = ITEMS[data.equip.weapon];
+    return `
+      <div class="hr-dollwrap">
+        ${slotBox('weapon')}
+        <div class="hr-dollfig"><canvas class="hr-doll" width="40" height="30"></canvas></div>
+        ${slotBox('chest')}
+      </div>
+      <div class="hr-eqsum">
+        <div><span>Ataque</span><b>${w.attack}</b></div>
+        <div><span>Daño por golpe recibido</span><b>${damageTaken(20)}${armor() ? ` <s>20</s>` : ''}</b></div>
+      </div>
+      <h3>Armas</h3>
+      <div class="hr-eqlist">${ownedOf('weapon').map(card).join('')}</div>
+      <h3>Armadura de pecho</h3>
+      <div class="hr-eqlist">${ownedOf('chest').map(card).join('')}</div>`;
+  }
+
+  // Destello al equipar
+  let dollFlash = 0;
+  function flashDoll() { dollFlash = performance.now(); }
 
   function tabErfolge() {
     return `
@@ -326,6 +503,23 @@
     const g = face.getContext('2d');
     g.clearRect(0, 0, 20, 20);
     G.drawCharacter(g, 10, 19, 'down', now / 140, false, G.palettes.player);
+    if (doll) {
+      // Muñeco: el personaje con su arma en la mano sobre un pedestal
+      const d = doll.getContext('2d'), t = now / 1000;
+      d.clearRect(0, 0, 40, 30);
+      G.px.ell(d, 18, 27, 9, 2, 'rgba(201,162,39,0.25)');
+      G.drawCharacter(d, 17, 27, 'right', 0, false, G.palettes.player);
+      drawHeld(d, 17, 27, t, data.equip.weapon);
+      const f = (now - dollFlash) / 400;
+      if (f < 1) {
+        d.globalAlpha = 1 - f;
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2, r = 4 + f * 12;
+          G.px.rect(d, Math.round(18 + Math.cos(a) * r), Math.round(18 + Math.sin(a) * r * 0.8), 1, 1, k % 2 ? '#fff3a0' : '#ffffff');
+        }
+        d.globalAlpha = 1;
+      }
+    }
   }
 
   const canOpen = () => !isOpen && !(G.Practice && G.Practice.isOpen()) && !(G.Leaderboard && G.Leaderboard.isOpen()) && !(G.Battle && G.Battle.isActive());
@@ -370,6 +564,7 @@
   G.Hero = {
     open, close, isOpen: () => isOpen, canOpen,
     complete, rewardHTML, levelInfo, need, KINDS, ITEMS,
+    equipped, equip, unequip, damageTaken, armor, drawHeld, cleaverAt,
     get: () => JSON.parse(JSON.stringify(data)),
   };
 })();
