@@ -19,12 +19,45 @@ y se amplía con un zoom entero sin suavizado, así cada píxel queda nítido.
 
 No necesita instalación ni compilación: es HTML + JavaScript puro.
 Basta con abrir `index.html` en el navegador o servir la carpeta con cualquier servidor estático.
+Sin Supabase configurado, la pantalla de entrada solo ofrece «Jugar como invitado».
+
+## Cuentas (register / login) con Supabase
+
+Antes de entrar al juego aparece una pantalla para **crear cuenta** (eliges tu apodo) o **entrar**.
+También se puede jugar como invitado (el progreso queda solo en ese navegador).
+
+- Cada cuenta guarda su partida en Supabase (progreso de práctica, tiempo de juego, batallas, dificultad)
+  y se sincroniza cada 30 s, al abrir la tabla de clasificación y al salir.
+- La tabla de clasificación de la taberna muestra a **todos los jugadores con cuenta**.
+- Al crear una cuenta, el progreso de invitado de ese navegador pasa a la cuenta.
+- Internamente el apodo se convierte en un email (`apodo@jugadores.ws423.app`); no se envía ningún correo.
+
+### Configuración (una sola vez)
+
+1. Crea un proyecto en [supabase.com](https://supabase.com) (o desde Vercel: *Storage → Create → Supabase*,
+   que además crea las variables de entorno en el proyecto).
+2. En Supabase: **SQL Editor → New query**, pega el contenido de `supabase/schema.sql` y pulsa **Run**.
+3. En Supabase: **Authentication → Sign In / Providers → Email**, desactiva **Confirm email**
+   (los emails son internos y nadie podría confirmarlos).
+4. En Vercel: **Settings → Environment Variables**, añade `SUPABASE_URL` y `SUPABASE_ANON_KEY`
+   (Project Settings → API en Supabase) si la integración no las creó. `api/config.js` se las pasa al navegador.
+5. Para probar en local sin Vercel, pega esos dos valores en `src/supabase-config.js`.
+
+La clave *anon* es pública; la seguridad la dan las políticas RLS del esquema
+(cada jugador solo puede leer y escribir su propia partida; los perfiles de la tabla son públicos).
+Las cifras de la tabla las envía el navegador, así que alguien con conocimientos podría falsear las suyas.
 
 ## Estructura
 
 ```
-index.html        Página y HUD
+index.html        Página y HUD (carga la pantalla de entrada; el juego se carga al entrar)
 style.css         Estilos de la interfaz
+src/auth.js       Pantalla de register / login, partida en la nube y carga del juego
+src/supabase-config.js  URL y clave pública de Supabase para pruebas en local
+api/config.js     Función de Vercel que entrega la configuración de Supabase
+supabase/schema.sql     Tablas, políticas RLS y trigger para Supabase
+src/stats.js      Tiempo de juego y batallas
+src/leaderboard.js  Tabla de clasificación de la taberna
 src/config.js     Constantes (tamaño del mapa, velocidad, zoom...)
 src/gfx.js        Utilidades de pixel art (rectángulos, elipses pixeladas, sprites)
 src/input.js      Teclado y joystick táctil

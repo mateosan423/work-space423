@@ -601,6 +601,7 @@
   function open(onClose) {
     if (isOpen) return;
     if (!root) build();
+    root.querySelector('.pr-name').textContent = G.Account ? G.Account.nickname : 'Abenteurer';
     isOpen = true;
     closing = false;
     onCloseCb = onClose || null;

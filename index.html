@@ -42,24 +42,15 @@
 
   <div id="fade"></div>
 
-  <!-- Orden de carga: cada archivo añade su pieza al objeto global G -->
+  <!-- Orden de carga: cada archivo añade su pieza al objeto global G.
+       Aquí solo va lo necesario para la pantalla de entrada (register / login);
+       src/auth.js carga el resto del juego cuando el jugador entra. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="src/config.js"></script>
   <script src="src/gfx.js"></script>
   <script src="src/sfx.js"></script>
-  <script src="src/stats.js"></script>
-  <script src="src/input.js"></script>
   <script src="src/character.js"></script>
-  <script src="src/agents.js"></script>
-  <script src="src/rooms/kit.js"></script>
-  <script src="src/rooms/taberna.js"></script>
-  <script src="src/rooms/pasillo.js"></script>
-  <script src="src/data/artikel-words.js"></script>
-  <script src="src/rooms/artikel.js"></script>
-  <script src="src/data/themen.js"></script>
-  <script src="src/practice.js"></script>
-  <script src="src/battle.js"></script>
-  <script src="src/leaderboard.js"></script>
-  <script src="src/player.js"></script>
-  <script src="src/main.js"></script>
+  <script src="src/supabase-config.js"></script>
+  <script src="src/auth.js"></script>
 </body>
 </html>

@@ -852,3 +852,121 @@ html, body {
   .rk-detail { grid-template-columns: 1fr; }
   .rk-table { font-size: 14px; }
 }
+
+/* ==========================================================================
+   Pantalla de entrada: crear cuenta / entrar
+   ========================================================================== */
+#auth {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  overflow-y: auto;
+  font-family: "Alegreya", Georgia, serif;
+  color: #f1e4c8;
+  background:
+    radial-gradient(ellipse at 50% 110%, rgba(255, 140, 50, 0.28), transparent 55%),
+    radial-gradient(ellipse at 50% 0%, #1c2a44 0%, #0b0f1c 55%, #050608 100%);
+}
+#auth.leaving { animation: au-leave 0.6s ease-in forwards; pointer-events: none; }
+@keyframes au-leave { to { opacity: 0; transform: scale(1.04); } }
+.au-sky { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+
+.au-wrap { position: relative; width: min(440px, 100%); display: flex; flex-direction: column; align-items: center; gap: 50px; margin: auto; }
+.au-logo { text-align: center; animation: pr-item-in 0.7s ease-out both; }
+.au-title {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+  font-size: clamp(42px, 9vw, 64px);
+  letter-spacing: 4px;
+  color: #ffcc33;
+  text-shadow: 0 0 22px rgba(255, 170, 0, 0.45), 4px 4px 0 #000;
+}
+.au-sub { font-size: 17px; opacity: 0.8; text-shadow: 2px 2px 0 #000; }
+
+.au-panel { width: 100%; padding: 46px 26px 20px; animation: pr-in-right 0.7s 0.1s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.au-face {
+  position: absolute;
+  top: -34px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68px;
+  height: 68px;
+  image-rendering: pixelated;
+  background: radial-gradient(circle, #3a2a14, #0c0806);
+  border: 2px solid #c9a227;
+  box-shadow: 0 0 0 2px #0a0604, 0 0 18px rgba(255, 190, 60, 0.35);
+  z-index: 3;
+}
+.au-body { display: flex; flex-direction: column; gap: 12px; }
+.au-body.in > * { animation: pr-item-in 0.3s ease-out both; }
+
+.au-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 2px solid #6b5220; }
+.au-tab {
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+  font-size: 16px;
+  padding: 8px 4px;
+  color: #c9b48a;
+  background: transparent;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+}
+.au-tab:hover { color: #fff3b0; }
+.au-tab.on { color: #ffcc33; border-bottom-color: #f0d060; text-shadow: 0 0 8px rgba(255, 170, 0, 0.4); }
+
+.au-form { display: flex; flex-direction: column; gap: 10px; }
+.au-form label { display: flex; flex-direction: column; gap: 3px; font-size: 15px; opacity: 0.95; }
+.au-form input {
+  font-family: "Alegreya", Georgia, serif;
+  font-size: 19px;
+  padding: 8px 12px;
+  color: #f8efd8;
+  background: #0a0605;
+  border: 2px solid #8a6a2a;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 0 2px #0a0604;
+  outline: none;
+}
+.au-form input::placeholder { color: rgba(241, 228, 200, 0.35); font-size: 15px; }
+.au-form input:focus { border-color: #f0d060; box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.9), 0 0 0 2px #0a0604, 0 0 10px rgba(255, 190, 60, 0.35); }
+.au-form .pr-btn { text-align: center; margin-top: 4px; }
+.au-msg { min-height: 20px; font-size: 14px; opacity: 0.8; }
+.au-msg.bad { color: #ff9a8a; opacity: 1; }
+.au-note { margin: 0; font-size: 14px; opacity: 0.8; }
+.au-guest { text-align: center; }
+.au-hello { margin: 0; text-align: center; font-size: 17px; opacity: 0.8; }
+.au-nick { text-align: center; font-family: "Cinzel", Georgia, serif; font-weight: 700; font-size: 30px; color: #ffcc33; text-shadow: 3px 3px 0 #000; }
+.au-body > .pr-btn { text-align: center; }
+
+/* Chapa de la cuenta (arriba a la derecha, durante el juego) */
+#account {
+  position: fixed;
+  top: 12px;
+  right: 14px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 14px;
+  background: #1a0f0a;
+  border: 2px solid #c9a227;
+  box-shadow: 0 0 0 2px #1a0f0a, 4px 4px 0 rgba(0, 0, 0, 0.6);
+}
+#account span { color: #ffd45c; font-weight: 600; }
+#account button {
+  font-family: "Pixelify Sans", monospace;
+  font-size: 12px;
+  padding: 2px 8px;
+  color: #1a0f0a;
+  background: #c9a227;
+  border: 0;
+  cursor: pointer;
+}
+#account button:hover { background: #f0d060; }
