@@ -32,10 +32,24 @@ src/character.js  Sprites de personajes 12x15 con animación en 4 direcciones
 src/agents.js     Sistema de agentes: sitios por sala y G.Agents.spawn(...)
 src/rooms/kit.js      Fábrica de salas, paleta y piezas comunes (puertas, antorchas, plantas...)
 src/rooms/taberna.js  Sala: La Taberna (la puerta de abajo lleva al pasillo)
-src/rooms/pasillo.js  Sala: El Pasillo, con puertas a ambos lados hacia las futuras mazmorras
+src/rooms/pasillo.js  Sala: El Pasillo, con puertas a ambos lados hacia las mazmorras
+src/rooms/artikel.js  Mazmorra «Artikel»: pisa la losa DER / DIE / DAS correcta
+src/data/artikel-words.js  76 sustantivos A1 con artículo, traducción y reglas
+src/sfx.js        Sonidos retro con Web Audio (M para silenciar)
 src/player.js     Personaje controlable
 src/main.js       Bucle del juego, cambio de sala, cámara, iluminación, interacción
 ```
+
+## Mazmorra «Artikel»
+
+En el pasillo, la primera puerta de arriba (placa azul-roja-verde) lleva a la mazmorra de los artículos.
+Aparece un sustantivo con su traducción y hay que pisar la losa correcta: **DER** (azul), **DIE** (roja) o **DAS** (verde).
+
+- Al acertar o fallar se muestra la regla que ayuda a recordarlo (por ejemplo, *-ung → die*).
+- Repaso espaciado: las palabras falladas vuelven antes; una palabra está dominada tras 3 aciertos seguidos.
+- Rondas de 10 palabras con resumen al final.
+- El progreso se guarda en el navegador (`localStorage`, clave `ws423.artikel`).
+- El libro del atril resume las reglas principales.
 
 ## Salas
 

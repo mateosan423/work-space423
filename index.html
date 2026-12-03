@@ -19,7 +19,17 @@
       <span><b>Shift</b>: correr</span>
       <span><b>E</b>: interactuar</span>
       <span><b>G</b>: sitios de agentes</span>
+      <span><b>M</b>: sonido</span>
     </div>
+  </div>
+
+  <!-- Panel de la mazmorra Artikel -->
+  <div id="quest" class="hidden">
+    <div class="q-label">¿der, die o das?</div>
+    <div class="q-word"></div>
+    <div class="q-es"></div>
+    <div class="q-feedback"></div>
+    <div class="q-stats"></div>
   </div>
 
   <div id="prompt" class="hidden"></div>
@@ -35,12 +45,15 @@
   <!-- Orden de carga: cada archivo añade su pieza al objeto global G -->
   <script src="src/config.js"></script>
   <script src="src/gfx.js"></script>
+  <script src="src/sfx.js"></script>
   <script src="src/input.js"></script>
   <script src="src/character.js"></script>
   <script src="src/agents.js"></script>
   <script src="src/rooms/kit.js"></script>
   <script src="src/rooms/taberna.js"></script>
   <script src="src/rooms/pasillo.js"></script>
+  <script src="src/data/artikel-words.js"></script>
+  <script src="src/rooms/artikel.js"></script>
   <script src="src/player.js"></script>
   <script src="src/main.js"></script>
 </body>

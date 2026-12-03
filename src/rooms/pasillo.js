@@ -9,7 +9,7 @@
 
   // Puertas de la pared de arriba (tx = casilla izquierda; cada puerta ocupa 2 casillas)
   const DOORS_TOP = [
-    { tx: 3, name: 'Artikel', es: 'Los artículos: der · die · das', gems: ['#3f7fd0', '#d04848', '#4fa04f'] },
+    { tx: 3, name: 'Artikel', es: 'Los artículos: der · die · das', gems: ['#3f7fd0', '#d04848', '#4fa04f'], to: 'artikel', spawn: 'desdeArtikel' },
     { tx: 8, name: 'Wortschatz', es: 'Vocabulario', gems: ['#c9a227', '#efe6cf'] },
     { tx: 13, name: 'Verben', es: 'Verbos y conjugación', gems: ['#e8923f'] },
     { tx: 24, name: 'Fälle', es: 'Los casos: Nominativ, Akkusativ, Dativ, Genitiv', gems: ['#9a6fd0', '#9a6fd0', '#9a6fd0', '#9a6fd0'] },
@@ -125,7 +125,7 @@
     rect(g, WW - T - 2, 2 * T, 2, WH - 3 * T, 'rgba(0,0,0,0.3)');
 
     // Puertas cerradas (con llave)
-    for (const d of DOORS_TOP) topDoor(g, d.tx, 0, d.gems);
+    for (const d of DOORS_TOP) if (!d.to) topDoor(g, d.tx, 0, d.gems); // las que llevan a algún sitio se dibujan animadas
     for (const d of DOORS_BOTTOM) K.bottomDoor(g, d.tx * T, WH - T, 0, true);
     return c;
   }
@@ -139,27 +139,37 @@
       desdeTaberna: { x: (BACK_TX + 1) * T, y: 3 * T + 6, dir: 'down' },
     };
 
-    // --- Puerta de vuelta a la taberna (se cruza caminando hacia arriba) ---
-    room.open(BACK_TX, 1); room.open(BACK_TX + 1, 1);
-    const bx = BACK_TX * T;
-    room.solid(bx, T, 5, T);              // marco izquierdo
-    room.solid(bx + 27, T, 5, T);         // marco derecho
-    room.exit(bx + 5, T, 22, 8, 'taberna', 'desdePasillo');
-    let backOpen = 0;
-    room.under.push({
-      draw(g, t, player, dt) {
-        const near = Math.abs(player.x - (bx + T)) < 20 && player.y < 3 * T + 12;
-        backOpen = Math.max(0, Math.min(1, backOpen + (near ? 1 : -1) * dt * 6));
-        topDoor(g, BACK_TX, backOpen, null, 'jarra');
-      },
-    });
-    room.interact('Puerta a la taberna', '', bx + T, 2 * T + 4, 22, 'taberna:desdePasillo');
-    room.light(bx + T, 2 * T, 50, 0.5, [255, 190, 110]);
+    // Puerta de arriba que se abre al acercarse y se cruza caminando hacia arriba
+    function walkableTopDoor(tx, to, toSpawn, label, gems, sign) {
+      const bx = tx * T;
+      room.open(tx, 1); room.open(tx + 1, 1);
+      room.solid(bx, T, 5, T);            // marco izquierdo
+      room.solid(bx + 27, T, 5, T);       // marco derecho
+      room.exit(bx + 5, T, 22, 8, to, toSpawn);
+      let open = 0;
+      room.under.push({
+        draw(g, t, player, dt) {
+          const near = Math.abs(player.x - (bx + T)) < 20 && player.y < 3 * T + 12;
+          open = Math.max(0, Math.min(1, open + (near ? 1 : -1) * dt * 6));
+          topDoor(g, tx, open, gems, sign);
+        },
+      });
+      room.interact(label, '', bx + T, 2 * T + 4, 22, `${to}:${toSpawn}`);
+      room.light(bx + T, 2 * T, 50, 0.5, [255, 190, 110]);
+    }
+
+    // --- Puerta de vuelta a la taberna ---
+    walkableTopDoor(BACK_TX, 'taberna', 'desdePasillo', 'Puerta a la taberna', null, 'jarra');
 
     // --- Puertas de las mazmorras ---
     const locked = '\n\nLa puerta está cerrada con llave. Próximamente.';
     for (const d of DOORS_TOP) {
-      room.interact(`Puerta: ${d.name}`, `Mazmorra «${d.name}»\n${d.es}${locked}`, d.tx * T + T, 2 * T + 4, 20);
+      if (d.to) {
+        walkableTopDoor(d.tx, d.to, 'desdePasillo', `Entrar: ${d.name}`, d.gems);
+        room.spawns[d.spawn] = { x: (d.tx + 1) * T, y: 3 * T + 6, dir: 'down' };
+      } else {
+        room.interact(`Puerta: ${d.name}`, `Mazmorra «${d.name}»\n${d.es}${locked}`, d.tx * T + T, 2 * T + 4, 20);
+      }
     }
     for (const d of DOORS_BOTTOM) {
       room.interact(`Puerta: ${d.name}`, `Mazmorra «${d.name}»\n${d.es}${locked}`, d.tx * T + T, WH - T - 6, 20);

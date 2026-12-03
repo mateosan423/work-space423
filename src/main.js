@@ -64,7 +64,9 @@
     promptEl.classList.add('hidden');
     fadeEl.classList.add('on');
     setTimeout(() => {
+      if (room.onLeave) room.onLeave();
       room = getRoom(roomId);
+      if (room.onEnter) room.onEnter(api);
       const s = room.spawns[spawnId] || Object.values(room.spawns)[0];
       player.x = s.x; player.y = s.y; player.dir = s.dir || 'down';
       player.moving = false;
@@ -110,8 +112,14 @@
     dialogEl.classList.add('hidden');
   }
 
+  // Lo que las salas pueden usar desde su lógica (room.update / room.onEnter)
+  const api = {
+    openDialog: (name, text) => openDialog({ name, desc: text, x: player.x, y: player.y - 4, r: 1e9 }),
+  };
+
   function updateInteraction() {
     if (G.Input.consume('g')) G.Agents.showSeats = !G.Agents.showSeats;
+    if (G.Input.consume('m')) G.Sfx.toggle();
 
     if (open) {
       const far = Math.hypot(open.x - player.x, open.y - (player.y - 4)) > open.r + 16;
@@ -216,6 +224,7 @@
     if (!open && !changing) {
       player.update(dt, room);
       checkExits();
+      if (room.update) room.update(dt, player, t, api);
     }
     G.Agents.update(dt);
     updateCamera(dt, false);
