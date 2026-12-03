@@ -29,11 +29,19 @@ src/config.js     Constantes (tamaño del mapa, velocidad, zoom...)
 src/gfx.js        Utilidades de pixel art (rectángulos, elipses pixeladas, sprites)
 src/input.js      Teclado y joystick táctil
 src/character.js  Sprites de personajes 12x15 con animación en 4 direcciones
-src/agents.js     Sistema de agentes: sitios y G.Agents.spawn(...)
-src/world.js      La taberna: suelo, paredes, muebles, luces, colisiones
+src/agents.js     Sistema de agentes: sitios por sala y G.Agents.spawn(...)
+src/rooms/kit.js      Fábrica de salas, paleta y piezas comunes (puertas, antorchas, plantas...)
+src/rooms/taberna.js  Sala: La Taberna (la puerta de abajo lleva al pasillo)
+src/rooms/pasillo.js  Sala: El Pasillo, con puertas a ambos lados hacia las futuras mazmorras
 src/player.js     Personaje controlable
-src/main.js       Bucle del juego, cámara, iluminación, interacción
+src/main.js       Bucle del juego, cambio de sala, cámara, iluminación, interacción
 ```
+
+## Salas
+
+Se pasa de una sala a otra cruzando una puerta (se abre sola al acercarte) o pulsando E delante de ella.
+Para añadir una sala nueva: crea `src/rooms/<nombre>.js` con `G.Rooms.<nombre> = function () { ... }`,
+cárgalo en `index.html` y conéctalo con `room.exit(...)` desde otra sala.
 
 ## Añadir un agente (futuro)
 

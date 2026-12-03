@@ -1,16 +1,18 @@
 // Sistema de agentes (preparado para el futuro).
-// La taberna registra "sitios" (sillas, bancos, detrás de la barra) donde podrán estar tus agentes.
-// Ejemplo de uso futuro:
+// Cada sala registra "sitios" (sillas, bancos, detrás de la barra...) donde podrán estar tus agentes.
+// Pulsa G en el juego para verlos. Ejemplo de uso futuro:
 //   G.Agents.spawn({ id: 'tabernero', name: 'Hans', seatId: 'barra-tabernero',
-//                    palette: { skin:'#e0ac69', hair:'#8a5a2b', shirt:'#7a2e2e', shirtDark:'#4f1d1d', pants:'#3a2b20', boots:'#1d1410' },
+//                    palette: { H:'#8a5a2b', h:'#5c3a1a', S:'#e0ac69', s:'#c68e52', B:'#7a2e2e', L:'#a84444', D:'#4f1d1d', K:'#3a2b20', P:'#3a2b20', X:'#1d1410' },
 //                    greeting: 'Guten Abend! Was darf es sein?' });
 (function () {
   const Agents = {
-    seats: [],      // { id, x, y, dir, label }
+    seats: [],      // { id, room, x, y, dir }
     list: [],       // agentes activos
     showSeats: false,
 
-    addSeat(seat) { this.seats.push(seat); },
+    addSeat(seat) {
+      if (!this.seats.some((s) => s.id === seat.id)) this.seats.push(seat);
+    },
 
     spawn(def) {
       const seat = this.seats.find((s) => s.id === def.seatId);
@@ -19,6 +21,7 @@
         name: def.name,
         greeting: def.greeting || '...',
         palette: def.palette || G.palettes.player,
+        room: seat ? seat.room : def.room || 'taberna',
         x: seat ? seat.x : def.x,
         y: seat ? seat.y : def.y,
         dir: seat ? seat.dir : 'down',
@@ -33,18 +36,19 @@
 
     update(dt) { for (const a of this.list) a.update(dt); },
 
-    drawables() {
-      return this.list.map((a) => ({ sortY: a.y, draw: (g) => a.draw(g) }));
+    drawables(roomId) {
+      return this.list.filter((a) => a.room === roomId).map((a) => ({ sortY: a.y, draw: (g) => a.draw(g) }));
     },
 
     // Los agentes también son interactuables: hablar con ellos.
-    interactables() {
-      return this.list.map((a) => ({ name: a.name, desc: a.greeting, x: a.x, y: a.y - 5, r: 20 }));
+    interactables(roomId) {
+      return this.list.filter((a) => a.room === roomId).map((a) => ({ name: a.name, desc: a.greeting, x: a.x, y: a.y - 5, r: 20 }));
     },
 
-    drawSeats(g, t) {
+    drawSeats(g, t, roomId) {
       const on = Math.floor(t * 3) % 2 === 0;
       for (const s of this.seats) {
+        if (s.room !== roomId) continue;
         const x = Math.round(s.x), y = Math.round(s.y);
         G.px.ell(g, x, y, 4, 2, on ? '#6ec8ff' : '#3a8ac0');
         G.px.ell(g, x, y, 2, 1, '#d8f2ff');

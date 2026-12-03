@@ -103,6 +103,17 @@ html, body {
 
 .hidden { display: none; }
 
+/* Fundido a negro al cambiar de sala (en pasos, estilo retro) */
+#fade {
+  position: fixed;
+  inset: 0;
+  background: #0b0706;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s steps(5);
+}
+#fade.on { opacity: 1; }
+
 @media (max-width: 640px) {
   #hud .title { font-size: 22px; }
   #hud .hint { display: none; }

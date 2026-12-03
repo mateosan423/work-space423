@@ -13,7 +13,7 @@
   <canvas id="game"></canvas>
 
   <div id="hud">
-    <div class="title">La Taberna</div>
+    <div class="title" id="room-title">La Taberna</div>
     <div class="hint">
       <span><b>WASD</b> / flechas: moverte</span>
       <span><b>Shift</b>: correr</span>
@@ -30,13 +30,17 @@
     <div class="close">E o Esc para cerrar</div>
   </div>
 
+  <div id="fade"></div>
+
   <!-- Orden de carga: cada archivo añade su pieza al objeto global G -->
   <script src="src/config.js"></script>
   <script src="src/gfx.js"></script>
   <script src="src/input.js"></script>
   <script src="src/character.js"></script>
   <script src="src/agents.js"></script>
-  <script src="src/world.js"></script>
+  <script src="src/rooms/kit.js"></script>
+  <script src="src/rooms/taberna.js"></script>
+  <script src="src/rooms/pasillo.js"></script>
   <script src="src/player.js"></script>
   <script src="src/main.js"></script>
 </body>

@@ -1,5 +1,6 @@
 // Bucle principal. El mundo se dibuja en un lienzo pequeño (1 píxel = 1 píxel de arte)
 // y luego se amplía con un zoom entero y sin suavizado: pixel art nítido.
+// El juego tiene varias salas (G.Rooms) y se pasa de una a otra por las puertas.
 (function () {
   const screen = document.getElementById('game');
   const sctx = screen.getContext('2d');
@@ -8,15 +9,23 @@
   const lightCanvas = document.createElement('canvas');
   const lctx = lightCanvas.getContext('2d');
 
+  const titleEl = document.getElementById('room-title');
   const promptEl = document.getElementById('prompt');
   const dialogEl = document.getElementById('dialog');
+  const fadeEl = document.getElementById('fade');
   const dialogName = dialogEl.querySelector('.name');
   const dialogText = dialogEl.querySelector('.text');
 
-  const world = G.World.create();
-  const player = new G.Player(world.spawn.x, world.spawn.y);
+  // ---- Salas: se construyen la primera vez que se visitan ----
+  const rooms = {};
+  const getRoom = (id) => rooms[id] || (rooms[id] = G.Rooms[id]());
+
+  let room = getRoom('taberna');
+  const start = room.spawns.inicio;
+  const player = new G.Player(start.x, start.y);
   const cam = { x: player.x, y: player.y - 8 };
   G.Input.attachTouch(screen);
+  titleEl.textContent = room.name;
 
   let dpr = 1, zoom = 3;
 
@@ -35,15 +44,45 @@
   addEventListener('resize', resize);
   resize();
 
-  // ---- Cámara: sigue al jugador con suavizado y no se sale del mapa ----
+  // ---- Cámara: sigue al jugador con suavizado y no se sale de la sala ----
   function updateCamera(dt, snap) {
     const vw = low.width, vh = low.height;
     let tx = player.x, ty = player.y - 8;
-    tx = G.WORLD_W <= vw ? G.WORLD_W / 2 : Math.max(vw / 2, Math.min(G.WORLD_W - vw / 2, tx));
-    ty = G.WORLD_H <= vh ? G.WORLD_H / 2 : Math.max(vh / 2, Math.min(G.WORLD_H - vh / 2, ty));
+    tx = room.pw <= vw ? room.pw / 2 : Math.max(vw / 2, Math.min(room.pw - vw / 2, tx));
+    ty = room.ph <= vh ? room.ph / 2 : Math.max(vh / 2, Math.min(room.ph - vh / 2, ty));
     const k = snap ? 1 : 1 - Math.exp(-dt * G.CAMERA_SMOOTH);
     cam.x += (tx - cam.x) * k;
     cam.y += (ty - cam.y) * k;
+  }
+
+  // ---- Cambio de sala con fundido a negro ----
+  let changing = false;
+  function goTo(roomId, spawnId) {
+    if (changing) return;
+    changing = true;
+    closeDialog();
+    promptEl.classList.add('hidden');
+    fadeEl.classList.add('on');
+    setTimeout(() => {
+      room = getRoom(roomId);
+      const s = room.spawns[spawnId] || Object.values(room.spawns)[0];
+      player.x = s.x; player.y = s.y; player.dir = s.dir || 'down';
+      player.moving = false;
+      updateCamera(0, true);
+      titleEl.textContent = room.name;
+      fadeEl.classList.remove('on');
+      setTimeout(() => { changing = false; }, 200);
+    }, 260);
+  }
+
+  function checkExits() {
+    const b = player.box();
+    for (const e of room.exits) {
+      if (b.x < e.x + e.w && b.x + b.w > e.x && b.y < e.y + e.h && b.y + b.h > e.y) {
+        goTo(e.to, e.spawn);
+        return;
+      }
+    }
   }
 
   // ---- Interacción ----
@@ -51,7 +90,7 @@
 
   function nearestInteractable() {
     let best = null, bestD = Infinity;
-    for (const it of world.interactables.concat(G.Agents.interactables())) {
+    for (const it of room.interactables.concat(G.Agents.interactables(room.id))) {
       const d = Math.hypot(it.x - player.x, it.y - (player.y - 4));
       if (d < it.r && d < bestD) { best = it; bestD = d; }
     }
@@ -83,16 +122,21 @@
     if (current) {
       promptEl.innerHTML = `<b>E</b> ${current.name}`;
       promptEl.classList.remove('hidden');
-      if (G.Input.consume('e', 'enter')) openDialog(current);
+      if (G.Input.consume('e', 'enter')) {
+        if (current.action) {
+          const [to, spawn] = current.action.split(':'); // 'sala:entrada'
+          goTo(to, spawn);
+        } else {
+          openDialog(current);
+        }
+      }
     } else {
       promptEl.classList.add('hidden');
     }
   }
 
-  // Luz con anillos escalonados (estilo retro)
-  // Más anillos y saltos pequeños entre ellos: transición suave sin perder el aire pixelado.
+  // Luz con anillos escalonados (estilo retro), con saltos pequeños para que sea suave
   const RINGS = [[0, 1], [0.25, 1], [0.25, 0.86], [0.42, 0.86], [0.42, 0.7], [0.58, 0.7], [0.58, 0.54], [0.72, 0.54], [0.72, 0.38], [0.85, 0.38], [0.85, 0.2], [0.999, 0.2], [1, 0]];
-  // Mezcla el color de cada luz con un blanco cálido para que no sature.
   const soften = (c) => c.map((v, i) => Math.round(v * G.GLOW_SATURATION + [255, 236, 210][i] * (1 - G.GLOW_SATURATION))).join(',');
   function steppedLight(g, x, y, rad, alpha, rgb) {
     const grd = g.createRadialGradient(x, y, 0, x, y, rad);
@@ -102,7 +146,7 @@
   }
 
   // ---- Dibujo ----
-  function render(t) {
+  function render(t, dt) {
     const vw = low.width, vh = low.height;
     const ox = -Math.round(cam.x - vw / 2);
     const oy = -Math.round(cam.y - vh / 2);
@@ -111,33 +155,33 @@
     ctx.fillStyle = '#0b0706';
     ctx.fillRect(0, 0, vw, vh);
     ctx.setTransform(1, 0, 0, 1, ox, oy);
-    ctx.drawImage(world.staticCanvas, 0, 0);
+    ctx.drawImage(room.staticCanvas, 0, 0);
+    for (const o of room.under) o.draw(ctx, t, player, dt);
 
     // Orden por profundidad (Y): lo que está más abajo se dibuja delante
-    const list = world.objects.concat({ sortY: player.y, draw: (g) => player.draw(g) }, G.Agents.drawables());
+    const list = room.objects.concat({ sortY: player.y, draw: (g) => player.draw(g) }, G.Agents.drawables(room.id));
     list.sort((a, b) => a.sortY - b.sortY);
     for (const o of list) o.draw(ctx, t);
-    for (const o of world.overhead) o.draw(ctx, t);
-    if (G.Agents.showSeats) G.Agents.drawSeats(ctx, t);
+    for (const o of room.overhead) o.draw(ctx, t);
+    if (G.Agents.showSeats) G.Agents.drawSeats(ctx, t, room.id);
 
     // Oscuridad con "agujeros" de luz
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = 'source-over';
     lctx.clearRect(0, 0, vw, vh);
-    lctx.fillStyle = G.DARKNESS;
+    lctx.fillStyle = room.darkness;
     lctx.fillRect(0, 0, vw, vh);
     lctx.globalCompositeOperation = 'destination-out';
     lctx.setTransform(1, 0, 0, 1, ox, oy);
 
-    const lights = world.lights.concat({ x: Math.round(player.x), y: Math.round(player.y - 7), r: 40, i: 0.45, c: null, flicker: false, seed: 0 });
-    // Parpadeo lento y leve (6 pasos por segundo) para que no canse la vista
+    const lights = room.lights.concat({ x: Math.round(player.x), y: Math.round(player.y - 7), r: 40, i: 0.45, c: null, flicker: false, seed: 0 });
     const f6 = Math.floor(t * 6);
     const flick = (L) => (L.flicker ? 1 + G.FLICKER * Math.sin(f6 * 0.6 + L.seed) + G.FLICKER * 0.5 * Math.sin(f6 * 1.3 + L.seed * 2) : 1);
     for (const L of lights) steppedLight(lctx, L.x, L.y, Math.round(L.r * flick(L)), L.i * G.LIGHT_STRENGTH, '0,0,0');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(lightCanvas, 0, 0);
 
-    // Brillo cálido aditivo
+    // Brillo cálido aditivo (muy sutil)
     ctx.globalCompositeOperation = 'lighter';
     ctx.setTransform(1, 0, 0, 1, ox, oy);
     for (const L of lights) {
@@ -148,6 +192,8 @@
 
     // Ampliar al tamaño de pantalla sin suavizado
     sctx.imageSmoothingEnabled = false;
+    sctx.fillStyle = '#0b0706';
+    sctx.fillRect(0, 0, screen.width, screen.height);
     sctx.drawImage(low, 0, 0, vw * zoom, vh * zoom);
 
     // Joystick táctil
@@ -165,19 +211,26 @@
   // ---- Bucle ----
   let last = performance.now(), t = 0;
   updateCamera(0, true);
-  function frame(now) {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now; t += dt;
-    if (!open) player.update(dt, world);
+  function step(dt) {
+    t += dt;
+    if (!open && !changing) {
+      player.update(dt, room);
+      checkExits();
+    }
     G.Agents.update(dt);
     updateCamera(dt, false);
-    updateInteraction();
-    render(t);
+    if (!changing) updateInteraction();
+    render(t, dt);
     G.Input.endFrame();
+  }
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    step(dt);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
 
   // Acceso para depurar desde la consola
-  G.state = { world, player, cam };
+  G.state = { get room() { return room; }, rooms, player, cam, goTo, step };
 })();
