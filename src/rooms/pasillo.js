@@ -1,15 +1,21 @@
 // Sala: El Pasillo (40x9 casillas). Corredor de piedra con puertas a ambos lados.
-// La puerta central de arriba vuelve a la taberna; las demás llevarán a las mazmorras de alemán.
+// La puerta central de arriba vuelve a la taberna. La puerta de la pared izquierda, con el letrero «ÜBEN»,
+// abre el menú de práctica (no lleva a otra sala). Las demás llevarán a futuras mazmorras.
 (function () {
   const K = G.RoomKit;
-  const { T, C, OL, rect, rng, pick } = K;
+  const { T, C, OL, SH, rect, ell, rng, pick } = K;
   const MW = 40, MH = 9;
   const WW = MW * T, WH = MH * T;
   const BACK_TX = 19; // puerta de vuelta a la taberna (casillas 19-20)
 
+  // Puerta de práctica en la pared izquierda (casillas de pared 0,4 y 0,5)
+  const PD_TY = 4;
+  const PD_Y0 = PD_TY * T, PD_Y1 = (PD_TY + 2) * T, PD_CY = (PD_Y0 + PD_Y1) / 2;
+  // Letrero «ÜBEN» junto a la puerta (pie del poste)
+  const SIGN = { x: T + 17, y: 3 * T + 7 };
+
   // Puertas de la pared de arriba (tx = casilla izquierda; cada puerta ocupa 2 casillas)
   const DOORS_TOP = [
-    { tx: 3, name: 'Artikel', es: 'Los artículos: der · die · das', gems: ['#3f7fd0', '#d04848', '#4fa04f'], to: 'artikel', spawn: 'desdeArtikel' },
     { tx: 8, name: 'Wortschatz', es: 'Vocabulario', gems: ['#c9a227', '#efe6cf'] },
     { tx: 13, name: 'Verben', es: 'Verbos y conjugación', gems: ['#e8923f'] },
     { tx: 24, name: 'Fälle', es: 'Los casos: Nominativ, Akkusativ, Dativ, Genitiv', gems: ['#9a6fd0', '#9a6fd0', '#9a6fd0', '#9a6fd0'] },
@@ -23,7 +29,81 @@
     { tx: 27, name: 'Lesen', es: 'Lectura' },
     { tx: 32, name: 'Schreiben', es: 'Escritura' },
   ];
-  const TORCHES = [6.5, 11.5, 16.5, 23, 27.5, 32.5, 37.5];
+  const TORCHES = [4, 6.5, 11.5, 16.5, 23, 27.5, 32.5, 37.5];
+
+  // Letras pixeladas 3x5 para el letrero (la Ü lleva sus dos puntos encima)
+  const GLYPH = {
+    U: ['101', '101', '101', '101', '111'],
+    B: ['110', '101', '110', '101', '110'],
+    E: ['111', '100', '110', '100', '111'],
+    N: ['110', '101', '101', '101', '101'],
+  };
+  function signText(g, text, x0, y0, col, shadow) {
+    const paint = (dx, dy, c) => [...text].forEach((ch, i) => {
+      const base = ch === 'Ü' ? 'U' : ch;
+      const lx = x0 + dx + i * 4;
+      GLYPH[base].forEach((row, ry) => [...row].forEach((bit, rx) => { if (bit === '1') rect(g, lx + rx, y0 + dy + ry, 1, 1, c); }));
+      if (ch === 'Ü') { rect(g, lx, y0 + dy - 2, 1, 1, c); rect(g, lx + 2, y0 + dy - 2, 1, 1, c); }
+    });
+    paint(1, 1, shadow);
+    paint(0, 0, col);
+  }
+
+  // Puerta en la pared izquierda (vista desde arriba: la hoja se pliega hacia arriba). open = 0..1
+  function leftDoor(g, open) {
+    const y0 = PD_Y0, y1 = PD_Y1;
+    rect(g, 0, y0 - 3, T + 3, y1 - y0 + 6, OL);
+    rect(g, 0, y0 - 2, T + 2, 3, C.lintel);           // jamba de arriba
+    rect(g, 0, y0 - 2, T + 2, 1, '#8d867f');
+    rect(g, 0, y1 - 1, T + 2, 3, C.lintel);           // jamba de abajo
+    rect(g, 0, y1 + 1, T + 2, 1, '#5a544f');
+    const dx = 1, dw = T - 1, dy = y0 + 2, dh = y1 - 2 - dy;
+    if (open > 0) {
+      rect(g, dx, dy, dw, dh, '#0b0706');
+      rect(g, dx + dw - 7, dy + 1, 7, dh - 2, 'rgba(255,190,110,0.14)');
+      rect(g, dx + dw - 4, dy + 3, 4, dh - 6, 'rgba(255,190,110,0.14)');
+      const leaf = Math.round(3 + (1 - open) * (dh - 3));
+      rect(g, dx, dy, dw, leaf, C.woodDark);
+      rect(g, dx, dy + leaf, dw, 1, OL);
+      return;
+    }
+    rect(g, dx, dy, dw, dh, C.wood);
+    for (let y = dy + 3; y < dy + dh; y += 4) rect(g, dx, y, dw, 1, C.woodDark);
+    rect(g, dx + dw - 1, dy, 1, dh, C.woodHi);        // canto que mira a la sala
+    rect(g, dx + 3, dy, 1, dh, C.iron);
+    rect(g, dx + dw - 5, dy, 1, dh, C.iron);
+    // Placa con las tres gemas (der · die · das)
+    rect(g, dx + 6, dy + 4, 5, 9, OL);
+    rect(g, dx + 7, dy + 5, 3, 7, C.paper);
+    ['#3f7fd0', '#d04848', '#4fa04f'].forEach((c, i) => rect(g, dx + 8, dy + 6 + i * 2, 1, 1, c));
+    rect(g, dx + dw - 3, dy + dh - 9, 2, 2, C.gold); // pomo
+  }
+
+  // Letrero en forma de flecha que apunta a la puerta
+  function drawSign(g, t) {
+    const { x: sx, y: sy } = SIGN;
+    const w = 22, h = 12, x0 = sx - 9, y0 = sy - 24;
+    ell(g, sx, sy, 4, 1, SH);
+    rect(g, sx - 1, y0 + h - 1, 3, sy - y0 - h + 1, OL);  // poste
+    rect(g, sx, y0 + h - 1, 1, sy - y0 - h, C.woodDark);
+    for (let r = 0; r < h; r++) {                          // contorno con punta a la izquierda
+      const tw = Math.min(r, h - 1 - r);
+      rect(g, x0 - tw, y0 + r, tw + w, 1, OL);
+    }
+    for (let r = 1; r < h - 1; r++) {                      // tabla de madera
+      const tw = Math.min(r, h - 1 - r) - 1;
+      rect(g, x0 - tw, y0 + r, tw + w - 1, 1, r === 1 ? C.woodTopHi : C.woodTop);
+    }
+    rect(g, x0 + w - 3, y0 + 2, 1, 1, C.gold);            // clavos
+    rect(g, x0 + w - 3, y0 + h - 3, 1, 1, C.gold);
+    signText(g, 'ÜBEN', x0 + 2, y0 + 5, '#f4ecd8', '#3e2615');
+    // Destello suave que llama la atención de vez en cuando
+    const k = (t * 0.6) % 1;
+    if (k < 0.25) {
+      const px = Math.round(x0 - 4 + k * 4 * (w + 4));
+      rect(g, px, y0 + 2, 1, h - 4, 'rgba(255,240,200,0.35)');
+    }
+  }
 
   // Puerta en la pared de arriba. open = 0..1
   function topDoor(g, tx, open, gems, sign) {
@@ -175,6 +255,42 @@
       room.interact(`Puerta: ${d.name}`, `Mazmorra «${d.name}»\n${d.es}${locked}`, d.tx * T + T, WH - T - 6, 20);
     }
 
+    // --- Puerta de práctica (pared izquierda): abre el menú «Üben» en lugar de cambiar de sala ---
+    room.spawns.desdeUeben = { x: T + 14, y: PD_CY + 3, dir: 'right' };
+    room.spawns.desdeArtikel = room.spawns.desdeUeben; // la antigua mazmorra Artikel ya no tiene puerta propia
+    room.open(0, PD_TY); room.open(0, PD_TY + 1);
+    room.solid(0, PD_Y0, T, 3);           // jamba de arriba
+    room.solid(0, PD_Y1 - 3, T, 3);       // jamba de abajo
+    let P = null, pdOpen = 0, cooldown = 0;
+    function enterPractice(api) {
+      api.openPractice(() => {
+        const s = room.spawns.desdeUeben;
+        P.x = s.x; P.y = s.y; P.dir = s.dir; P.moving = false;
+        cooldown = 0.4;
+      });
+    }
+    room.under.push({
+      draw(g, t, player, dt) {
+        P = player;
+        const near = Math.abs(player.y - PD_CY) < 22 && player.x < T + 28;
+        pdOpen = Math.max(0, Math.min(1, pdOpen + (near ? 1 : -1) * dt * 6));
+        leftDoor(g, pdOpen);
+      },
+    });
+    room.update = (dt, player, t, api) => {
+      P = player;
+      cooldown = Math.max(0, cooldown - dt);
+      if (cooldown === 0 && player.x < T - 2) enterPractice(api); // cruzar la puerta caminando
+    };
+    room.interact('Üben · practicar', '', T + 6, PD_CY, 22, (api) => enterPractice(api));
+    room.light(T + 4, PD_CY, 50, 0.5, [255, 190, 110]);
+
+    room.solid(SIGN.x - 2, SIGN.y - 2, 4, 2);
+    room.objects.push({ sortY: SIGN.y, draw: drawSign });
+    room.interact('Letrero: ÜBEN',
+      '«üben» significa «practicar».\nCruza la puerta para abrir el menú de práctica: artículos, escritura y temas de conversación.',
+      SIGN.x, SIGN.y - 2, 16);
+
     // --- Antorchas entre las puertas ---
     TORCHES.forEach((tx, i) => {
       const x = Math.round(tx * T), y = 14;
@@ -183,7 +299,6 @@
     });
 
     // --- Decoración ---
-    K.plant(room, 2 * T, 3 * T, r);
     K.plant(room, 38 * T, 3 * T, r);
     K.plant(room, 2 * T, 7.8 * T, r);
     K.plant(room, 38 * T, 7.8 * T, r);
