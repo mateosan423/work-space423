@@ -636,5 +636,18 @@
     }, 420);
   }
 
-  G.Practice = { open, close, isOpen: () => isOpen, check };
+  // Resumen para la tabla de clasificación: palabras dominadas por modo y en total
+  function stats() {
+    const modes = {};
+    let mastered = 0, total = 0;
+    for (const m of Object.keys(MODES)) {
+      const done = G.Themen.reduce((a, tp) => a + masteredCount(m, tp), 0);
+      const all = G.Themen.reduce((a, tp) => a + itemsFor(m, tp).length, 0);
+      modes[m] = { title: MODES[m].title, done, all };
+      mastered += done; total += all;
+    }
+    return { mastered, total, modes };
+  }
+
+  G.Practice = { open, close, isOpen: () => isOpen, check, stats };
 })();

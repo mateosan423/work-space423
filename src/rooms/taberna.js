@@ -453,6 +453,47 @@
     room.light(28 * T, 2.6 * T, 60, 0.3, [120, 150, 255], false);
     room.light(13.6 * T, 2.6 * T, 50, 0.25, [120, 150, 255], false);
 
+    // --- Tabla de clasificación: pizarra de pie junto a la entrada ---
+    {
+      const bx = Math.round(18.6 * T), by = Math.round(18.4 * T); // pies del caballete
+      room.solid(bx - 13, by - 3, 26, 3);
+      room.objects.push({
+        sortY: by,
+        draw(g, t) {
+          ell(g, bx, by, 14, 2, SH);
+          // Patas del caballete
+          rect(g, bx - 12, by - 12, 3, 12, OL); rect(g, bx - 11, by - 11, 1, 11, C.woodDark);
+          rect(g, bx + 9, by - 12, 3, 12, OL); rect(g, bx + 10, by - 11, 1, 11, C.woodDark);
+          // Marco y pizarra
+          const x0 = bx - 14, y0 = by - 34, w = 28, h = 23;
+          rect(g, x0 - 1, y0 - 1, w + 2, h + 2, OL);
+          rect(g, x0, y0, w, h, C.wood);
+          rect(g, x0, y0, w, 1, C.woodHi);
+          rect(g, x0 + 2, y0 + 2, w - 4, h - 4, '#1f3a2c');
+          rect(g, x0 + 2, y0 + 2, w - 4, 1, '#2c4e3c');
+          // Filas escritas con tiza: puesto + línea
+          const rows = [['#f0d060', 18], ['#cfd6d8', 15], ['#d89a5a', 12], ['#cfd6d8', 10], ['#cfd6d8', 13]];
+          rows.forEach(([col, len], i) => {
+            const ry = y0 + 5 + i * 3;
+            rect(g, x0 + 4, ry, 1, 1, col);
+            rect(g, x0 + 7, ry, len - 4, 1, 'rgba(230,236,232,0.75)');
+          });
+          // Trofeo dorado encima
+          const tx = bx, ty = y0 - 2;
+          rect(g, tx - 4, ty - 7, 9, 5, OL);
+          rect(g, tx - 3, ty - 6, 7, 3, C.gold);
+          rect(g, tx - 3, ty - 6, 7, 1, C.goldHi);
+          rect(g, tx - 5, ty - 6, 1, 2, C.gold); rect(g, tx + 5, ty - 6, 1, 2, C.gold);
+          rect(g, tx - 1, ty - 3, 3, 2, OL); rect(g, tx, ty - 3, 1, 2, C.gold);
+          rect(g, tx - 3, ty - 1, 7, 2, OL); rect(g, tx - 2, ty - 1, 5, 1, C.goldHi);
+          // Destello del trofeo
+          if (Math.floor(t * 1.5) % 4 === 0) rect(g, tx - 2, ty - 6, 1, 1, '#ffffff');
+        },
+      });
+      room.light(bx, by - 30, 46, 0.45, [255, 210, 120]);
+      room.interact('Tabla de clasificación', '', bx, by - 4, 24, () => G.Leaderboard.open());
+    }
+
     room.interact('Tablón de misiones', 'Está vacío por ahora.\nEn el futuro, tus agentes colgarán aquí tareas y recordatorios.', 17.5 * T, 2.7 * T, 26);
     room.interact('Ventana', 'Es de noche. La luna ilumina la calle.\n"der Mond" = la luna.', 28 * T, 2.7 * T, 20);
 
