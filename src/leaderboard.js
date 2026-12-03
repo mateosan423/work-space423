@@ -74,7 +74,7 @@
         <canvas class="rk-face" width="20" height="20"></canvas>
         <div class="rk-me-info">
           <div class="rk-name">${esc(nick)} <span>${rankOf(p.mastered)}</span></div>
-          <div class="rk-pos">Puesto <b>${pos}</b> de ${table.length}</div>
+          <div class="rk-pos">Puesto <b>${pos}</b> de ${table.length}${G.Hero ? ` · Nivel <b>${G.Hero.levelInfo().level}</b>` : ""}</div>
           <div class="rk-next">${nxt ? `Te faltan ${nxt[0] - p.mastered} palabras para «${nxt[1]}»` : 'Has alcanzado el título más alto'}</div>
         </div>
       </div>
