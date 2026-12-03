@@ -7,7 +7,7 @@
       this.dir = 'down';
       this.moving = false;
       this.anim = 0;
-      this.palette = G.palettes.player;
+      // (la paleta se lee al dibujar: cambia al equipar la pechera)
     }
 
     box(x = this.x, y = this.y) {
@@ -36,7 +36,7 @@
     }
 
     draw(g) {
-      G.drawCharacter(g, this.x, this.y, this.dir, this.anim, this.moving, this.palette);
+      G.drawCharacter(g, this.x, this.y, this.dir, this.anim, this.moving, G.palettes.player);
     }
   }
 

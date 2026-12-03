@@ -361,6 +361,15 @@
     const hurt = st.hurtT > 0 && Math.floor(st.hurtT * 20) % 2 === 0;
     if (hurt) return; // parpadea al recibir un golpe
     G.drawCharacter(c, x, y, 'right', 0, false, G.palettes.player);
+    if (weapon() === 'hackbeil') {
+      // Con la cuchilla en la mano (desaparece mientras vuela)
+      if (!st.arrows.some((a) => a.kind === 'cleaver')) G.Hero.drawHeld(c, x, y, t, 'hackbeil');
+      if (st.catchT > 0) {
+        const r = Math.round((0.25 - st.catchT) * 30) + 2, h = HAND();
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; rect(c, Math.round(h.x + Math.cos(a) * r), Math.round(h.y + Math.sin(a) * r), 1, 1, k % 2 ? '#ffd34a' : '#ffffff'); }
+      }
+      return;
+    }
     const cx = x + 3, cy = y - 8, R = 7;
     // Lista para disparar: cuerda tensa con una flecha cargada. Al soltar: la cuerda vibra y no hay flecha.
     const rel = st.bowT > 0 ? st.bowT / 0.25 : 0;
@@ -416,7 +425,7 @@
     return {
       hp: MAX_HP, wave: -1, queue: [], spawnT: 0, enemies: [], arrows: [], parts: [], fx: [], snow: [],
       phase: 'intro', bannerT: 0, t: 0, kills: 0, words: 0, shots: 0, hits: 0, streak: 0, best: 0,
-      used: new Set(), wrongs: new Set(), missed: new Map(), bowT: 0, hurtT: 0, shake: 0,
+      used: new Set(), wrongs: new Set(), missed: new Map(), bowT: 0, hurtT: 0, shake: 0, catchT: 0,
     };
   }
 
@@ -512,8 +521,8 @@
     st.streak++;
     st.best = Math.max(st.best, st.streak);
     st.bowT = 0.25;
-    launchArrow(target);
-    G.Sfx.shoot();
+    if (weapon() === 'hackbeil') { launchCleaver(target); G.Sfx.throwSpin(); }
+    else { launchArrow(target); G.Sfx.shoot(); }
     message('', '');
     hud();
   }
@@ -560,11 +569,12 @@
 
   function hurtPlayer(e) {
     const it = current(e);
-    st.hp = Math.max(0, st.hp - DAMAGE);
+    const dmg = G.Hero ? G.Hero.damageTaken(DAMAGE) : DAMAGE; // la pechera reduce el golpe
+    st.hp = Math.max(0, st.hp - dmg);
     st.hurtT = 0.5;
     st.shake = 0.35;
     st.streak = 0;
-    floatText(PLAYER.x, PLAYER.y - 26, `-${DAMAGE}`, 'dmg');
+    floatText(PLAYER.x, PLAYER.y - 26, `-${dmg}`, 'dmg');
     floatText(e.x + 4, e.y - e.T.h - 10, it.answer, 'miss');
     for (const w of e.words.slice(e.wi)) {
       st.missed.set(w.key, w);
@@ -619,6 +629,7 @@
 
   function updateArrows(dt) {
     for (let i = st.arrows.length - 1; i >= 0; i--) {
+      if (st.arrows[i].kind === 'cleaver') { updateCleaver(st.arrows[i], i, dt); continue; }
       const a = st.arrows[i], e = a.e;
       const alive = st.enemies.includes(e);
       a.t += dt;
@@ -662,6 +673,7 @@
 
   function drawArrows(c, t) {
     for (const a of st.arrows) {
+      if (a.kind) continue;
       // Estela: de blanco (cerca de la punta) a azul violeta (cola), cada vez más fina y transparente
       const tr = a.trail, n = tr.length;
       for (let k = n - 1; k > 0; k--) {
@@ -721,6 +733,7 @@
   // Brillos aditivos (se dibujan en modo «lighter»)
   function drawArrowLight(c) {
     for (const a of st.arrows) {
+      if (a.kind) continue;
       const ag = c.createRadialGradient(a.x, a.y, 0, a.x, a.y, 20);
       ag.addColorStop(0, 'rgba(190,235,255,0.55)');
       ag.addColorStop(0.4, 'rgba(120,190,255,0.18)');
@@ -756,6 +769,109 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Hackbeil: se lanza girando como un bumerán, golpea y vuelve girando a la mano
+  // ---------------------------------------------------------------------------
+  function weapon() { return G.Hero ? G.Hero.equipped().weapon : 'bogen'; }
+  function HAND() { return { x: PLAYER.x + 7, y: PLAYER.y - 10 }; }
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // Posición sobre una curva cuadrática desde (sx, sy) hasta (tx, ty) con el control desplazado «lift»
+  function bez(a, u, tx, ty) {
+    const mx = (a.sx + tx) / 2, my = (a.sy + ty) / 2 + a.lift;
+    a.x = (1 - u) * (1 - u) * a.sx + 2 * (1 - u) * u * mx + u * u * tx;
+    a.y = (1 - u) * (1 - u) * a.sy + 2 * (1 - u) * u * my + u * u * ty;
+  }
+
+  function launchCleaver(target) {
+    const h = HAND();
+    const tx = target.x, ty = target.y - target.T.h * 0.55;
+    const dist = Math.hypot(tx - h.x, ty - h.y);
+    st.arrows.push({
+      kind: 'cleaver', phase: 'out', e: target, sx: h.x, sy: h.y, x: h.x, y: h.y, tx, ty, t: 0,
+      dur: clamp(dist / 230, 0.28, 0.6),
+      lift: -(16 + Math.random() * 10) * Math.min(1, dist / 100), // sale por arriba…
+      rot: 0, spin: 22, ghosts: [],
+    });
+    st.fx.push({ kind: 'ring', x: h.x, y: h.y, t: 0, dur: 0.2, r0: 1, r1: 7, col: '230,236,245' });
+  }
+
+  function cleaverImpact(x, y, big) {
+    st.fx.push({ kind: 'ring', x, y, t: 0, dur: 0.28, r0: 2, r1: big ? 16 : 12, col: '255,255,255' });
+    st.fx.push({ kind: 'rays', x, y, t: 0, dur: 0.2, len: big ? 13 : 10, n: 6, rot: Math.random() });
+    st.fx.push({ kind: 'flash', x, y, t: 0, dur: 0.16, r: 22, col: '255,240,210' });
+    for (let i = 0; i < 14; i++) {
+      const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 70;
+      st.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, life: 0.3 + Math.random() * 0.35, max: 0.65, col: ['#ffffff', '#ffd34a', '#ffb02e', '#c9d1db'][i % 4], gr: 160, drag: 1.5, tw: true });
+    }
+    st.shake = Math.max(st.shake, 0.08);
+    G.Sfx.clang();
+  }
+
+  function updateCleaver(a, i, dt) {
+    a.t += dt;
+    a.rot += a.spin * dt;
+    a.ghosts.unshift({ x: a.x, y: a.y, rot: a.rot });
+    if (a.ghosts.length > 5) a.ghosts.pop();
+    if (a.phase === 'out') {
+      const alive = st.enemies.includes(a.e);
+      if (alive) { a.tx = a.e.x; a.ty = a.e.y - a.e.T.h * 0.55; }
+      const p = Math.min(1, a.t / a.dur);
+      bez(a, 1 - Math.pow(1 - p, 1.3), a.tx, a.ty); // sale rápido y frena un poco al llegar
+      if (p >= 1 || !alive) {
+        if (alive) { cleaverImpact(a.x, a.y, a.e.type === 'chief'); hit(a.e); }
+        // …y vuelve por debajo: la trayectoria completa dibuja un bucle, como un bumerán
+        const h = HAND();
+        a.phase = 'back'; a.sx = a.x; a.sy = a.y; a.t = 0;
+        a.dur = clamp(Math.hypot(h.x - a.x, h.y - a.y) / 210, 0.32, 0.7);
+        a.lift = 16 + Math.random() * 10;
+        a.spin = -26; // gira al revés al volver
+        G.Sfx.throwSpin();
+      }
+    } else {
+      const h = HAND();
+      const p = Math.min(1, a.t / a.dur);
+      bez(a, Math.pow(p, 1.6), h.x, h.y); // vuelve despacio y acelera al final
+      if (p >= 1) {
+        st.arrows.splice(i, 1);
+        st.catchT = 0.25;
+        G.Sfx.catchIt();
+        for (let k = 0; k < 6; k++) st.parts.push({ x: h.x, y: h.y, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 30, life: 0.25, max: 0.25, col: k % 2 ? '#ffd34a' : '#ffffff', gr: 40, drag: 3, tw: true });
+        return;
+      }
+    }
+    if (Math.random() < 0.35) st.parts.push({ x: a.x, y: a.y, vx: (Math.random() - 0.5) * 20, vy: (Math.random() - 0.5) * 20, life: 0.2 + Math.random() * 0.2, max: 0.4, col: Math.random() < 0.5 ? '#eef2f7' : '#ffd34a', gr: 0, drag: 4, tw: true });
+  }
+
+  function drawCleavers(c, t) {
+    for (const a of st.arrows) {
+      if (a.kind !== 'cleaver') continue;
+      // Imágenes fantasma del giro
+      a.ghosts.forEach((gh, k) => {
+        if (k === 0) return;
+        c.globalAlpha = 0.32 - k * 0.06;
+        c.drawImage(G.Hero.cleaverAt(gh.rot), Math.round(gh.x) - 9, Math.round(gh.y) - 9);
+      });
+      // Remolino de aire alrededor (arco blanco que sigue al giro)
+      const dir = Math.sign(a.spin);
+      for (let s = 0; s < 12; s++) {
+        const an = a.rot - dir * s * 0.17;
+        c.globalAlpha = 0.75 * (1 - s / 12);
+        rect(c, Math.round(a.x + Math.cos(an) * 9), Math.round(a.y + Math.sin(an) * 9), 1, 1, '#ffffff');
+        if (s < 6) rect(c, Math.round(a.x + Math.cos(an + Math.PI) * 9), Math.round(a.y + Math.sin(an + Math.PI) * 9), 1, 1, '#dfe6ee');
+      }
+      c.globalAlpha = 1;
+      c.drawImage(G.Hero.cleaverAt(a.rot), Math.round(a.x) - 9, Math.round(a.y) - 9);
+      // Destello en el filo una vez por vuelta
+      const ph = ((a.rot % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      if (ph < 0.9) {
+        const gx = Math.round(a.x + Math.cos(a.rot) * 5 + Math.sin(a.rot) * 2), gy = Math.round(a.y + Math.sin(a.rot) * 5 - Math.cos(a.rot) * 2);
+        rect(c, gx - 2, gy, 5, 1, 'rgba(255,255,255,0.95)');
+        rect(c, gx, gy - 2, 1, 5, 'rgba(255,255,255,0.95)');
+      }
+    }
+  }
+
   function burst(x, y, cols, n, sp) {
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = sp * (0.4 + Math.random() * 0.8);
@@ -785,6 +901,7 @@
     }
     if (st.phase === 'paused' || st.phase === 'end') return;
     st.bowT = Math.max(0, st.bowT - dt);
+    st.catchT = Math.max(0, st.catchT - dt);
     st.hurtT = Math.max(0, st.hurtT - dt);
     st.shake = Math.max(0, st.shake - dt);
 
@@ -864,6 +981,7 @@
       g.globalAlpha = 1;
     }
     drawArrows(g, t);
+    drawCleavers(g, t);
     g.drawImage(fg, 0, 0);
     for (const s of st.snow) rect(g, Math.round(s.x), Math.round(s.y), s.s, s.s, s.s > 1 ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.75)');
     g.drawImage(shade, 0, 0);
