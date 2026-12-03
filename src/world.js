@@ -13,7 +13,7 @@
     wallDark: '#24150c', wallEdge: '#3a2416',
     wood: '#6b4426', woodHi: '#8a5a33', woodTop: '#8b5a32', woodTopHi: '#a8703f', woodDark: '#4e2f19', woodDeep: '#3e2615',
     stone: ['#4a4542', '#5f5955', '#56504c'], mortar: '#2e2a27', hearth: '#6d665f', hearthDark: '#4f4944',
-    fire: ['#ff5a14', '#ff9a2e', '#ffd45c', '#fff3b0'],
+    fire: ['#d9622e', '#e8923f', '#f0c46a', '#f7e4b4'],
     gold: '#c9a227', goldHi: '#f0d060', iron: '#2a2a2a',
     rug: '#7a1f22', rugDark: '#4a1214', rugFringe: '#d8c9a3',
     leaf: ['#2c5428', '#3f7a3a', '#5ea04c'], pot: '#8a4b2e', potHi: '#a65d39',
@@ -349,8 +349,8 @@
           rect(g, ox0, oy0 + 1, ox1 - ox0, 1, OL);
           rect(g, ox0, oy0 + 3, ox1 - ox0, oy1 - oy0 - 3, '#120a08');
           rect(g, ox0 + 2, oy0 + 1, ox1 - ox0 - 4, 2, '#120a08');
-          rect(g, ox0 + 2, oy1 - 8, ox1 - ox0 - 4, 8, 'rgba(255,110,30,0.25)');
-          rect(g, ox0 + 5, oy1 - 5, ox1 - ox0 - 10, 5, 'rgba(255,150,40,0.25)');
+          rect(g, ox0 + 2, oy1 - 8, ox1 - ox0 - 4, 8, 'rgba(220,120,60,0.18)');
+          rect(g, ox0 + 5, oy1 - 5, ox1 - ox0 - 10, 5, 'rgba(230,150,80,0.18)');
           // Troncos
           rect(g, cx - 13, oy1 - 3, 26, 2, '#3b2214');
           rect(g, cx - 10, oy1 - 4, 8, 1, '#5a3420');
@@ -374,7 +374,7 @@
           rect(g, x0, oy1 + 3, x1 - x0, 1, C.hearthDark);
         },
       });
-      light(cx, y + 2, 150, 0.95, [255, 140, 50]);
+      light(cx, y + 2, 150, 0.85, [255, 150, 70]);
       interact('Chimenea', 'El fuego crepita y calienta toda la taberna.\n"das Feuer" = el fuego.', cx, y + 17, 32);
       seat('chimenea-1', 22 * T, 5.3 * T, 'up');
       seat('chimenea-2', 25 * T, 5.3 * T, 'up');

@@ -90,7 +90,10 @@
   }
 
   // Luz con anillos escalonados (estilo retro)
-  const RINGS = [[0, 1], [0.35, 1], [0.35, 0.75], [0.6, 0.75], [0.6, 0.45], [0.8, 0.45], [0.8, 0.18], [0.999, 0.18], [1, 0]];
+  // Más anillos y saltos pequeños entre ellos: transición suave sin perder el aire pixelado.
+  const RINGS = [[0, 1], [0.25, 1], [0.25, 0.86], [0.42, 0.86], [0.42, 0.7], [0.58, 0.7], [0.58, 0.54], [0.72, 0.54], [0.72, 0.38], [0.85, 0.38], [0.85, 0.2], [0.999, 0.2], [1, 0]];
+  // Mezcla el color de cada luz con un blanco cálido para que no sature.
+  const soften = (c) => c.map((v, i) => Math.round(v * G.GLOW_SATURATION + [255, 236, 210][i] * (1 - G.GLOW_SATURATION))).join(',');
   function steppedLight(g, x, y, rad, alpha, rgb) {
     const grd = g.createRadialGradient(x, y, 0, x, y, rad);
     for (const [stop, v] of RINGS) grd.addColorStop(stop, `rgba(${rgb},${(alpha * v).toFixed(3)})`);
@@ -127,9 +130,10 @@
     lctx.setTransform(1, 0, 0, 1, ox, oy);
 
     const lights = world.lights.concat({ x: Math.round(player.x), y: Math.round(player.y - 7), r: 40, i: 0.45, c: null, flicker: false, seed: 0 });
-    const f10 = Math.floor(t * 10);
-    const flick = (L) => (L.flicker ? 1 + 0.04 * Math.sin(f10 * 0.9 + L.seed) + 0.02 * Math.sin(f10 * 2.3 + L.seed * 2) : 1);
-    for (const L of lights) steppedLight(lctx, L.x, L.y, Math.round(L.r * flick(L)), L.i, '0,0,0');
+    // Parpadeo lento y leve (6 pasos por segundo) para que no canse la vista
+    const f6 = Math.floor(t * 6);
+    const flick = (L) => (L.flicker ? 1 + G.FLICKER * Math.sin(f6 * 0.6 + L.seed) + G.FLICKER * 0.5 * Math.sin(f6 * 1.3 + L.seed * 2) : 1);
+    for (const L of lights) steppedLight(lctx, L.x, L.y, Math.round(L.r * flick(L)), L.i * G.LIGHT_STRENGTH, '0,0,0');
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(lightCanvas, 0, 0);
 
@@ -137,7 +141,7 @@
     ctx.globalCompositeOperation = 'lighter';
     ctx.setTransform(1, 0, 0, 1, ox, oy);
     for (const L of lights) {
-      if (L.c) steppedLight(ctx, L.x, L.y, Math.round(L.r * flick(L) * 0.8), 0.14 * L.i, L.c.join(','));
+      if (L.c) steppedLight(ctx, L.x, L.y, Math.round(L.r * flick(L) * 0.8), G.GLOW_STRENGTH * L.i, soften(L.c));
     }
     ctx.globalCompositeOperation = 'source-over';
     ctx.setTransform(1, 0, 0, 1, 0, 0);

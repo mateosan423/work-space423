@@ -14,6 +14,11 @@ G.PLAYER_SPEED = 62;    // píxeles de mundo por segundo
 G.RUN_MULT = 1.65;
 G.CAMERA_SMOOTH = 8;    // cuanto más alto, más pegada va la cámara
 
-G.DARKNESS = 'rgba(16, 8, 24, 0.6)'; // oscuridad ambiente de la taberna
+// Iluminación: ambiente tenue y tranquilo, con poco contraste entre luz y sombra.
+G.DARKNESS = 'rgba(22, 14, 28, 0.42)'; // oscuridad ambiente de la taberna
+G.LIGHT_STRENGTH = 0.7;  // cuánto "abren" la oscuridad las luces (0-1)
+G.GLOW_STRENGTH = 0.05;  // brillo cálido que añaden encima (muy sutil)
+G.GLOW_SATURATION = 0.55; // 1 = color puro, 0 = blanco cálido neutro
+G.FLICKER = 0.015;       // amplitud del parpadeo de velas y fuego
 G.OUTLINE = '#1a0f0a';               // contorno de los sprites
 G.SHADOW = 'rgba(0, 0, 0, 0.35)';
