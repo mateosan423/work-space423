@@ -1,10 +1,47 @@
-// Sala: La Taberna (32x22 casillas). La puerta de abajo lleva al pasillo.
+// Sala: La Taberna (32x22 casillas). La puerta de abajo lleva al pasillo; la de la derecha, a las afueras.
 (function () {
   const K = G.RoomKit;
   const { T, C, BOTTLES, OL, SH, rect, ell, rng, pick, bottle, mug, candle, flame } = K;
   const MW = 32, MH = 22;
   const WW = MW * T, WH = MH * T;
   const DOOR_X = 15 * T, DOOR_Y = WH - T; // puerta hacia el pasillo
+  // Puerta de la pared derecha hacia las afueras (casillas de pared 31,11 y 31,12)
+  const OUT_TY = 11, OUT_Y0 = OUT_TY * T, OUT_Y1 = (OUT_TY + 2) * T, OUT_CY = (OUT_Y0 + OUT_Y1) / 2;
+
+  // Puerta en la pared derecha (vista desde arriba: la hoja se pliega hacia arriba). open = 0..1
+  function rightDoor(g, open, t) {
+    const x0 = WW - T - 3, y0 = OUT_Y0, y1 = OUT_Y1;
+    rect(g, x0, y0 - 3, T + 3, y1 - y0 + 6, OL);
+    rect(g, x0 + 1, y0 - 2, T + 2, 3, C.lintel);
+    rect(g, x0 + 1, y0 - 2, T + 2, 1, '#8d867f');
+    rect(g, x0 + 1, y1 - 1, T + 2, 3, C.lintel);
+    rect(g, x0 + 1, y1 + 1, T + 2, 1, '#5a544f');
+    const dx = WW - T, dw = T - 1, dy = y0 + 2, dh = y1 - 2 - dy;
+    if (open > 0) {
+      // fuera: noche azul y copos cayendo
+      rect(g, dx, dy, dw, dh, '#16243f');
+      rect(g, dx, dy + dh - 5, dw, 5, '#c9d6e4');
+      for (let k = 0; k < 6; k++) {
+        const fy = dy + ((k * 7 + t * 14) % (dh - 4)), fx = dx + 2 + ((k * 5) % (dw - 3));
+        rect(g, Math.round(fx), Math.round(fy), 1, 1, '#eef4ff');
+      }
+      rect(g, dx, dy + 1, 5, dh - 2, 'rgba(150,180,255,0.15)');
+      const leaf = Math.round(3 + (1 - open) * (dh - 3));
+      rect(g, dx, dy, dw, leaf, C.woodDark);
+      rect(g, dx, dy + leaf, dw, 1, OL);
+      return;
+    }
+    rect(g, dx, dy, dw, dh, C.wood);
+    for (let y = dy + 3; y < dy + dh; y += 4) rect(g, dx, y, dw, 1, C.woodDark);
+    rect(g, dx, dy, 1, dh, C.woodHi);                 // canto que mira a la sala
+    rect(g, dx + 4, dy, 1, dh, C.iron);
+    rect(g, dx + dw - 3, dy, 1, dh, C.iron);
+    // copo de nieve pintado en la puerta
+    const sx = dx + 8, sy = dy + 8;
+    rect(g, sx - 2, sy, 5, 1, '#dfe9f2'); rect(g, sx, sy - 2, 1, 5, '#dfe9f2');
+    rect(g, sx - 1, sy - 1, 1, 1, '#dfe9f2'); rect(g, sx + 1, sy + 1, 1, 1, '#dfe9f2'); rect(g, sx + 1, sy - 1, 1, 1, '#dfe9f2'); rect(g, sx - 1, sy + 1, 1, 1, '#dfe9f2');
+    rect(g, dx + 2, dy + dh - 9, 2, 2, C.gold);       // pomo
+  }
 
   function buildStatic() {
     const c = document.createElement('canvas');
@@ -145,6 +182,23 @@
     });
     room.interact('Puerta al pasillo', '', DOOR_X + T, DOOR_Y - 6, 22, 'pasillo:desdeTaberna');
 
+    // --- Puerta a las afueras (pared derecha): al abrirse se ve la noche nevada ---
+    room.spawns.desdeAfueras = { x: WW - T - 14, y: OUT_CY + 4, dir: 'left' };
+    room.open(MW - 1, OUT_TY); room.open(MW - 1, OUT_TY + 1);
+    room.solid(WW - T, OUT_Y0, T, 3);
+    room.solid(WW - T, OUT_Y1 - 3, T, 3);
+    room.exit(WW - T + 6, OUT_Y0 + 3, T - 6, 2 * T - 6, 'afueras', 'desdeTaberna');
+    let outOpen = 0;
+    room.under.push({
+      draw(g, t, player, dt) {
+        const near = Math.abs(player.y - OUT_CY) < 22 && player.x > WW - T - 28;
+        outOpen = Math.max(0, Math.min(1, outOpen + (near ? 1 : -1) * dt * 6));
+        rightDoor(g, outOpen, t);
+      },
+    });
+    room.interact('Puerta a las afueras', '', WW - T - 6, OUT_CY, 22, 'afueras:desdeTaberna');
+    room.light(WW - T - 4, OUT_CY, 46, 0.4, [150, 180, 255], false);
+
     // --- Barra (en L, con hueco a la izquierda para pasar detrás) ---
     {
       const x0 = 3 * T, x1 = 12 * T, y0 = 5 * T, w = x1 - x0;
@@ -249,7 +303,7 @@
       });
     }
     crate(2.9 * T, 20.2 * T);
-    crate(29.6 * T, 12.2 * T);
+    crate(29.6 * T, 17.6 * T);
 
     // --- Chimenea ---
     {

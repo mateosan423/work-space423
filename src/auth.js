@@ -6,7 +6,7 @@
 (function () {
   const GAME = [
     'src/stats.js', 'src/input.js', 'src/agents.js',
-    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js',
+    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js', 'src/rooms/afueras.js',
     'src/data/artikel-words.js', 'src/rooms/artikel.js', 'src/data/themen.js',
     'src/practice.js', 'src/battle.js', 'src/leaderboard.js', 'src/hero.js', 'src/player.js', 'src/main.js',
   ];
