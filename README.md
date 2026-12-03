@@ -32,17 +32,35 @@ src/character.js  Sprites de personajes 12x15 con animación en 4 direcciones
 src/agents.js     Sistema de agentes: sitios por sala y G.Agents.spawn(...)
 src/rooms/kit.js      Fábrica de salas, paleta y piezas comunes (puertas, antorchas, plantas...)
 src/rooms/taberna.js  Sala: La Taberna (la puerta de abajo lleva al pasillo)
-src/rooms/pasillo.js  Sala: El Pasillo, con puertas a ambos lados hacia las mazmorras
-src/rooms/artikel.js  Mazmorra «Artikel»: pisa la losa DER / DIE / DAS correcta
+src/rooms/pasillo.js  Sala: El Pasillo; la puerta de la pared izquierda («ÜBEN») abre el menú de práctica
+src/rooms/artikel.js  Mazmorra «Artikel» (antigua; ya no tiene puerta, sigue accesible con G.state.goTo('artikel'))
 src/data/artikel-words.js  76 sustantivos A1 con artículo, traducción y reglas
+src/data/themen.js    Temas de práctica con su vocabulario, frases y respuestas de ejemplo
+src/practice.js       Menú de práctica «Üben»: modos Artikel y Schreiben
 src/sfx.js        Sonidos retro con Web Audio (M para silenciar)
 src/player.js     Personaje controlable
 src/main.js       Bucle del juego, cambio de sala, cámara, iluminación, interacción
 ```
 
-## Mazmorra «Artikel»
+## Menú de práctica «Üben»
 
-En el pasillo, la primera puerta de arriba (placa azul-roja-verde) lleva a la mazmorra de los artículos.
+En la pared izquierda del pasillo hay una puerta con un letrero **ÜBEN** («practicar»).
+Al cruzarla (o pulsar E delante) no se cambia de sala: se abre un menú con el personaje exhibiéndose a la izquierda
+y las opciones a la derecha, con paneles que entran deslizándose y sonidos mecánicos.
+
+- **Artikel**: aparece un sustantivo y eliges *der*, *die* o *das* (teclas 1, 2, 3).
+- **Schreiben**: aparece la traducción y escribes la palabra en alemán (los sustantivos, con su artículo).
+  Botones para ä ö ü ß, pista letra a letra y avisos de mayúsculas, artículo o ortografía.
+- **Wortschatz**: el vocabulario completo del tema, frases útiles (Redemittel) y respuestas de ejemplo.
+- Temas: por ahora *«Was gefällt Ihnen an Ihrer Arbeit / Ihrem Studium besonders gut?»* (B1):
+  64 sustantivos, 17 verbos, 17 adjetivos y 11 frases.
+- Rondas de 10 con repaso espaciado; una palabra está dominada tras 3 aciertos seguidos sin pista.
+  El progreso se guarda en `localStorage` (clave `ws423.practice`).
+- Para añadir un tema, agrega un objeto a `G.Themen` en `src/data/themen.js`.
+
+## Mazmorra «Artikel» (antigua)
+
+Ya no tiene puerta en el pasillo; su práctica de artículos ahora vive en el menú «Üben».
 Aparece un sustantivo con su traducción y hay que pisar la losa correcta: **DER** (azul), **DIE** (roja) o **DAS** (verde).
 
 - Al acertar o fallar se muestra la regla que ayuda a recordarlo (por ejemplo, *-ung → die*).

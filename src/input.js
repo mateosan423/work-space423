@@ -4,7 +4,11 @@
   const pressed = new Set();
   const BLOCK = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '];
 
+  // Las teclas pulsadas dentro de menús (campos de texto, botones) no mueven al personaje
+  const inUI = (e) => e.target && e.target.closest && e.target.closest('input, textarea, select, button');
+
   addEventListener('keydown', (e) => {
+    if (inUI(e)) return;
     const k = e.key.toLowerCase();
     if (!keys.has(k)) pressed.add(k);
     keys.add(k);
@@ -47,6 +51,9 @@
     },
 
     endFrame() { pressed.clear(); },
+
+    // Olvida todas las teclas (al abrir o cerrar un menú)
+    reset() { keys.clear(); pressed.clear(); },
 
     attachTouch(el) {
       el.addEventListener('pointerdown', (e) => {

@@ -115,6 +115,13 @@
   // Lo que las salas pueden usar desde su lógica (room.update / room.onEnter)
   const api = {
     openDialog: (name, text) => openDialog({ name, desc: text, x: player.x, y: player.y - 4, r: 1e9 }),
+    // Menú de práctica (no cambia de sala): el juego se pausa mientras está abierto
+    openPractice: (onClose) => {
+      closeDialog();
+      promptEl.classList.add('hidden');
+      player.moving = false;
+      G.Practice.open(onClose);
+    },
   };
 
   function updateInteraction() {
@@ -131,7 +138,9 @@
       promptEl.innerHTML = `<b>E</b> ${current.name}`;
       promptEl.classList.remove('hidden');
       if (G.Input.consume('e', 'enter')) {
-        if (current.action) {
+        if (typeof current.action === 'function') {
+          current.action(api);
+        } else if (current.action) {
           const [to, spawn] = current.action.split(':'); // 'sala:entrada'
           goTo(to, spawn);
         } else {
@@ -221,14 +230,15 @@
   updateCamera(0, true);
   function step(dt) {
     t += dt;
-    if (!open && !changing) {
+    const inMenu = G.Practice.isOpen();
+    if (!open && !changing && !inMenu) {
       player.update(dt, room);
       checkExits();
       if (room.update) room.update(dt, player, t, api);
     }
     G.Agents.update(dt);
     updateCamera(dt, false);
-    if (!changing) updateInteraction();
+    if (!changing && !inMenu && !G.Practice.isOpen()) updateInteraction();
     render(t, dt);
     G.Input.endFrame();
   }
