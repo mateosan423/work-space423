@@ -734,3 +734,47 @@ html, body {
   .bt-msg { white-space: normal; font-size: 13px; }
 }
 #battle.paused .bt-labels, #battle.ended .bt-labels, #battle.paused .bt-banner, #battle.ended .bt-banner { visibility: hidden; }
+
+/* Selector de dificultad */
+.pr-diff { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.pr-btn.diff { text-align: center; font-size: 17px; padding: 9px 6px; opacity: 0.75; }
+.pr-btn.diff.active { opacity: 1; color: #fff3b0; }
+.pr-btn.diff-facil.active { background: linear-gradient(180deg, #2c6433, #12301a 60%, #0a1f0e); border-color: #8fd06a; box-shadow: 0 0 0 2px #0a0604, 0 4px 0 #000, 0 0 14px rgba(140, 220, 100, 0.5); }
+.pr-btn.diff-normal.active { background: linear-gradient(180deg, #6a4a14, #3d2a0a 60%, #241804); border-color: #f0d060; box-shadow: 0 0 0 2px #0a0604, 0 4px 0 #000, 0 0 14px rgba(255, 200, 70, 0.5); }
+.pr-btn.diff-dificil.active { background: linear-gradient(180deg, #7a1c14, #4a0d08 60%, #2a0604); border-color: #ff7a5a; box-shadow: 0 0 0 2px #0a0604, 0 4px 0 #000, 0 0 14px rgba(255, 90, 60, 0.55); }
+.pr-diff-text { text-align: left; margin-top: -4px; }
+.pr-small.left { text-align: left; }
+
+/* Lista de palabras con progreso hacia «dominada» */
+.pr-mastery { font-size: 16px; }
+.pr-mastery b { font-family: "Cinzel", Georgia, serif; font-size: 24px; color: #ffcc33; margin-right: 4px; }
+.pr-mastery .pr-bar { height: 10px; }
+.pr-wlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.pr-w {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border-left: 3px solid #4a3a1a;
+}
+.pr-w.done { border-left-color: #f0d060; background: linear-gradient(90deg, rgba(201, 162, 39, 0.16), rgba(0, 0, 0, 0.3)); }
+.pr-w.going { border-left-color: #8fae4a; }
+.pr-w.reset { border-left-color: #a04a3a; }
+.pr-w-word { font-size: 17px; min-width: 0; }
+.pr-w-word > span { font-weight: 700; }
+.pr-w-word em { margin-left: 8px; font-size: 14px; opacity: 0.65; }
+.pr-w-prog { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.pr-w-prog b { width: 70px; font-size: 13px; color: #c9c4b4; }
+.pr-w.done .pr-w-prog b { color: #ffcc33; }
+.pr-w.new .pr-w-prog b { opacity: 0.55; }
+.pr-w-prog small { font-size: 12px; opacity: 0.55; width: 64px; text-align: right; }
+.pr-pips { display: flex; gap: 3px; }
+.pr-pips i { width: 22px; height: 9px; background: #120c09; border: 1px solid #5a4a2a; transform: skewX(-20deg); }
+.pr-pips i.on { background: linear-gradient(180deg, #a8e08a, #4f8a32); border-color: #a8e08a; }
+.pr-w.done .pr-pips i.on { background: linear-gradient(180deg, #ffe58a, #c9a227); border-color: #ffe58a; box-shadow: 0 0 6px rgba(255, 200, 80, 0.5); }
+@media (max-width: 760px) {
+  .pr-w { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .pr-w-prog small { text-align: left; }
+}

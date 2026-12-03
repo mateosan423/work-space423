@@ -213,18 +213,66 @@
   }
 
   // --- Elegir dónde practicar: batalla en el bosque o ronda tranquila ---
+  // Dificultad elegida (se recuerda entre visitas)
+  const DIFF_KEY = 'ws423.difficulty';
+  const DIFF_TEXT = {
+    facil: 'Enemigos lentos y de uno en uno · 2 oleadas · jefe con 2 palabras de vida',
+    normal: 'Velocidad media · 3 oleadas · jefe con 3 palabras de vida',
+    dificil: 'Enemigos rápidos y en grupo · 4 oleadas · jefe con 5 palabras de vida',
+  };
+  let difficulty = 'normal';
+  try { difficulty = localStorage.getItem(DIFF_KEY) || 'normal'; } catch (e) { /* sin almacenamiento */ }
+  if (!DIFF_TEXT[difficulty]) difficulty = 'normal';
+
   function screenArena() {
     const tp = sel.topic, m = MODES[sel.mode];
+    const total = itemsFor(sel.mode, tp).length, done = masteredCount(sel.mode, tp);
     setHeader(m.title + ' · Arena', '<b>↑↓</b> elegir · <b>Enter</b> aceptar · <b>Esc</b> atrás');
     body.innerHTML =
       `<div class="pr-q pr-item">«${esc(tp.title)}»<em>${esc(tp.es)}</em></div>` +
-      `<p class="pr-lead pr-item">¿Dónde quieres practicar?</p>` +
+      btn('words', 'Palabras y progreso',
+        `Dominadas ${done}/${total} — mira cuántos aciertos seguidos te faltan en cada una` +
+        `<span class="pr-bar"><span style="width:${(100 * done) / total}%"></span></span>`, null) +
+      `<p class="pr-lead pr-item">Dificultad de la batalla:</p>` +
+      `<div class="pr-diff pr-item">${Object.keys(DIFF_TEXT).map((d) =>
+        `<button class="pr-btn diff diff-${d}${d === difficulty ? ' active' : ''}" data-act="diff" data-arg="${d}">${G.Battle.DIFFS[d].label}</button>`).join('')}</div>` +
+      `<p class="pr-small pr-diff-text pr-item">${DIFF_TEXT[difficulty]}</p>` +
       btn('battle', 'Schneewald · Kampf',
         'Bosque nevado: goblins y orcos avanzan hacia ti. ' +
         (sel.mode === 'artikel' ? 'Escribe el artículo del más cercano (o pulsa 1-2-3)' : 'Escribe su palabra en alemán') +
-        ' para dispararles con tu arco de luz. 3 oleadas y un jefe. Tienes 100 de vida; cada golpe quita 20.', null, 'big arena') +
+        ' para dispararles con tu arco de luz. Tienes 100 de vida; cada golpe quita 20.', null, 'big arena') +
       btn('quiet', 'Ronda tranquila', '10 preguntas sin enemigos ni prisa', null, 'big') +
       `<div class="pr-spacer"></div>` +
+      btn('back', 'Zurück', null, null, 'quiet');
+  }
+
+  // --- Palabras del tema con su progreso hacia «dominada» ---
+  const MASTER = 3; // aciertos seguidos (sin pista) para dominar una palabra
+  function screenWords() {
+    const tp = sel.topic, mode = sel.mode, b = bucket(mode, tp);
+    const items = itemsFor(mode, tp);
+    const done = masteredCount(mode, tp);
+    setHeader('Palabras · progreso', '<b>Esc</b> atrás · rueda / dedo para desplazarte');
+    const row = (it) => {
+      const p = b[it.key], box = p ? p.box : -1;
+      const n = Math.max(0, Math.min(MASTER, box));
+      const state = box >= MASTER ? 'done' : box < 0 ? 'new' : n > 0 ? 'going' : 'reset';
+      const word = it.t === 'n' ? `<span class="art-${it.g}">${it.g}</span> ${esc(it.de)}` : esc(it.de);
+      const status = state === 'done' ? 'Dominada' : state === 'new' ? 'Nueva' : `${n}/${MASTER}`;
+      const pips = Array.from({ length: MASTER }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+      const tally = p ? `<small>${p.ok} ✓ · ${p.fail} ✗</small>` : '';
+      return `<li class="pr-w ${state}"><div class="pr-w-word">${word}<em>${esc(it.es)}</em></div>` +
+        `<div class="pr-w-prog"><span class="pr-pips">${pips}</span><b>${status}</b>${tally}</div></li>`;
+    };
+    const group = (title, list) => (list.length ? `<h3 class="pr-item">${title} (${list.length})</h3><ul class="pr-wlist pr-item">${list.map(row).join('')}</ul>` : '');
+    body.innerHTML =
+      `<div class="pr-q pr-item">«${esc(tp.title)}»<em>Modo ${MODES[mode].title}</em></div>` +
+      `<div class="pr-mastery pr-item"><b>${done}/${items.length}</b> dominadas<span class="pr-bar"><span style="width:${(100 * done) / items.length}%"></span></span></div>` +
+      `<p class="pr-small pr-item left">Cada palabra necesita <b>${MASTER} aciertos seguidos</b> (sin pista) para quedar dominada. Un fallo la devuelve a 0. ` +
+      `El progreso de Artikel y de Schreiben se cuenta por separado.</p>` +
+      group('Nomen · sustantivos', items.filter((it) => it.t === 'n')) +
+      group('Verben · verbos', items.filter((it) => it.t === 'v')) +
+      group('Adjektive · adjetivos', items.filter((it) => it.t === 'adj')) +
       btn('back', 'Zurück', null, null, 'quiet');
   }
 
@@ -241,7 +289,7 @@
       root.classList.remove('closing');
       cancelAnimationFrame(raf);
       G.Battle.start({
-        mode, topic,
+        mode, topic, difficulty,
         choose: (exclude) => chooseItem(mode, topic, exclude),
         onWord: (it, ok, clean) => gradeWord(mode, topic, it, ok, clean),
         onExit(choice) {
@@ -259,7 +307,8 @@
           G.Sfx.clank();
           setTimeout(() => root.classList.remove('opening'), 900);
           body.innerHTML = '';
-          show(screenTopics, () => show(screenMain));
+          sel.mode = mode; sel.topic = topic;
+          show(screenArena, () => show(screenTopics, () => show(screenMain)));
           lastT = performance.now();
           raf = requestAnimationFrame(drawPortrait);
         },
@@ -394,6 +443,13 @@
     list(i) { sel.topic = G.Themen[+i]; show(screenList, () => show(screenTopics, () => show(screenMain))); },
     start(i) { sel.topic = G.Themen[+i]; show(screenArena, () => show(screenTopics, () => show(screenMain))); },
     quiet() { newRound(); },
+    words() { show(screenWords, () => show(screenArena, () => show(screenTopics, () => show(screenMain)))); },
+    diff(d) {
+      difficulty = d;
+      try { localStorage.setItem(DIFF_KEY, d); } catch (e) { /* sin almacenamiento */ }
+      body.querySelectorAll('.pr-btn.diff').forEach((b) => b.classList.toggle('active', b.dataset.arg === d));
+      body.querySelector('.pr-diff-text').textContent = DIFF_TEXT[d];
+    },
     battle() { launchBattle(); },
     again() { newRound(); },
     home() { sel.mode = null; show(screenMain); },

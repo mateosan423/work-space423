@@ -9,15 +9,39 @@
   const PLAYER = { x: 46, y: 104 };
   const LANES = [52, 71, 90, 109, 128, 147];        // carriles por los que llegan los enemigos
   const MAX_HP = 100, DAMAGE = 20;
-  const WAVES = [
-    { n: 4, max: 2, gap: [2.8, 3.8], types: ['goblin', 'goblin', 'orc'] },
-    { n: 6, max: 3, gap: [2.2, 3.2], types: ['goblin', 'orc'] },
-    { n: 7, max: 3, gap: [1.8, 2.8], types: ['goblin', 'orc', 'orc'], boss: true },
-  ];
+  // Dificultades: velocidad de los enemigos (time: más alto = más lentos), frecuencia de aparición,
+  // cuántos a la vez, vida del jefe (palabras que hay que acertar) y oleadas.
+  // La última oleada de cada dificultad trae al jefe.
+  const DIFFS = {
+    facil: {
+      label: 'Fácil', time: 1.35, gap: 1.3, boss: 2,
+      waves: [
+        { n: 3, max: 1, gap: [3.4, 4.4], types: ['goblin', 'goblin', 'orc'] },
+        { n: 5, max: 2, gap: [3.0, 4.0], types: ['goblin', 'orc'], boss: true },
+      ],
+    },
+    normal: {
+      label: 'Normal', time: 1, gap: 1, boss: 3,
+      waves: [
+        { n: 4, max: 2, gap: [2.8, 3.8], types: ['goblin', 'goblin', 'orc'] },
+        { n: 6, max: 3, gap: [2.2, 3.2], types: ['goblin', 'orc'] },
+        { n: 7, max: 3, gap: [1.8, 2.8], types: ['goblin', 'orc', 'orc'], boss: true },
+      ],
+    },
+    dificil: {
+      label: 'Difícil', time: 0.75, gap: 0.7, boss: 5,
+      waves: [
+        { n: 5, max: 3, gap: [2.2, 3.0], types: ['goblin', 'orc'] },
+        { n: 7, max: 3, gap: [1.8, 2.6], types: ['goblin', 'orc', 'orc'] },
+        { n: 8, max: 4, gap: [1.5, 2.3], types: ['goblin', 'orc'] },
+        { n: 9, max: 4, gap: [1.2, 2.0], types: ['goblin', 'orc', 'orc'], boss: true },
+      ],
+    },
+  };
   const TYPES = {
     goblin: { name: 'Goblin', h: 18, time: [9, 12] },
     orc: { name: 'Ork', h: 28, time: [12.5, 16] },
-    chief: { name: 'Ork-Häuptling', h: 32, time: [24, 28] },
+    chief: { name: 'Ork-Häuptling', h: 32, time: [11, 13] }, // por cada palabra de vida
   };
   const rand = ([a, b]) => a + Math.random() * (b - a);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -398,31 +422,32 @@
 
   function startWave(i) {
     st.wave = i;
-    const w = WAVES[i];
+    const w = st.waves[i];
     st.queue = [];
     for (let k = 0; k < w.n; k++) st.queue.push({ item: pick() });
     if (w.boss) st.queue.push({ boss: true });
     st.phase = 'intro';
     st.bannerT = 2.2;
     st.spawnT = 0.4;
-    bannerEl.innerHTML = `<b>Welle ${i + 1}</b><span>${w.boss ? '¡Se acerca el jefe orco!' : i === 0 ? (opts.mode === 'artikel' ? 'Elige der, die o das para disparar' : 'Escribe la palabra para disparar') : 'Vienen más…'}</span>`;
+    bannerEl.innerHTML = `<b>Welle ${i + 1}</b><span>${w.boss ? `¡Se acerca el jefe orco! (${st.cfg.boss} palabras de vida)` : i === 0 ? (opts.mode === 'artikel' ? 'Elige der, die o das para disparar' : 'Escribe la palabra para disparar') : 'Vienen más…'}</span>`;
     bannerEl.classList.remove('show'); void bannerEl.offsetWidth; bannerEl.classList.add('show');
     G.Sfx.horn();
     hud();
   }
 
   function spawn(entry) {
-    const w = WAVES[st.wave];
+    const w = st.waves[st.wave];
     const type = entry.boss ? 'chief' : entry.type || w.types[Math.floor(Math.random() * w.types.length)];
     const T = TYPES[type];
     const busy = new Set(st.enemies.map((e) => e.lane));
     const free = LANES.map((_, i) => i).filter((i) => !busy.has(i));
     const pool = free.length ? free : LANES.map((_, i) => i);
     const lane = pool[Math.floor(Math.random() * pool.length)];
-    const words = entry.boss ? [pick(), pick()] : [entry.item];
+    const words = entry.boss ? Array.from({ length: st.cfg.boss }, pick) : [entry.item];
     const len = words.reduce((a, it) => a + it.answer.length, 0);
-    let time = rand(T.time) * (1 - st.wave * 0.06);
+    let time = rand(T.time) * words.length * (1 - st.wave * 0.06);
     time += opts.mode === 'schreiben' ? len * 0.28 : -2;
+    time *= st.cfg.time;
     const x = W + 16, y = LANES[lane];
     const dist = Math.hypot(x - (PLAYER.x + 13), y - PLAYER.y);
     const e = {
@@ -586,14 +611,14 @@
       st.bannerT -= dt;
       if (st.bannerT <= 0) st.phase = 'fight';
     } else if (st.phase === 'fight') {
-      const w = WAVES[st.wave];
+      const w = st.waves[st.wave];
       const alive = st.enemies.length;
       if (st.queue.length && alive < w.max) {
         st.spawnT -= dt;
-        if (st.spawnT <= 0 || alive === 0) { spawn(st.queue.shift()); st.spawnT = rand(w.gap); }
+        if (st.spawnT <= 0 || alive === 0) { spawn(st.queue.shift()); st.spawnT = rand(w.gap) * st.cfg.gap; }
       }
       if (!st.queue.length && !st.enemies.length && !st.arrows.length && st.hp > 0) {
-        if (st.wave + 1 < WAVES.length) startWave(st.wave + 1);
+        if (st.wave + 1 < st.waves.length) startWave(st.wave + 1);
         else { st.phase = 'end'; setTimeout(() => finish(true), 600); }
       }
     }
@@ -714,12 +739,12 @@
     hpBar.style.width = pct * 100 + '%';
     hpBar.style.background = pct > 0.55 ? 'linear-gradient(#5fd34a,#2f8a24)' : pct > 0.25 ? 'linear-gradient(#f0d040,#b08a10)' : 'linear-gradient(#f05a40,#a02010)';
     hpText.textContent = `${st.hp} / ${MAX_HP}`;
-    const total = WAVES.length;
+    const total = st.waves.length;
     infoEl.innerHTML =
       `<div><span>Welle</span><b>${Math.max(1, st.wave + 1)}/${total}</b></div>` +
       `<div><span>Besiegt</span><b>${st.kills}</b></div>` +
       `<div><span>Racha</span><b>${st.streak}</b></div>`;
-    topEl.innerHTML = `<b>Schneewald</b> · ${esc(opts.topic.short)} · ${opts.mode === 'artikel' ? 'Artikel: escribe der/die/das o pulsa 1-2-3' : 'Schreiben: escribe la palabra en alemán'} · <b>Esc</b> pausa`;
+    topEl.innerHTML = `<b>Schneewald</b> · ${st.cfg.label} · ${esc(opts.topic.short)} · ${opts.mode === 'artikel' ? 'Artikel: escribe der/die/das o pulsa 1-2-3' : 'Schreiben: escribe la palabra en alemán'} · <b>Esc</b> pausa`;
   }
 
   function frame(now) {
@@ -779,7 +804,7 @@
     overlay.dataset.result = won ? 'win' : 'lose';
     showOverlay(`<div class="pr-title ${won ? '' : 'lose'}"><span>${won ? 'Sieg!' : 'Niederlage'}</span></div>
       <div class="bt-ov-body">
-        <p class="pr-lead center">${won ? '¡Has defendido el bosque! Wunderbar.' : 'Los orcos te han vencido… ¡Weiter üben!'}</p>
+        <p class="pr-lead center">${won ? '¡Has defendido el bosque! Wunderbar.' : `Los orcos te han vencido en la oleada ${st.wave + 1} de ${st.waves.length}… ¡Weiter üben!`}<br><small>Dificultad: ${st.cfg.label}</small></p>
         <div class="pr-summary three">
           <div>Palabras<b>${st.words}</b></div>
           <div>Precisión<b>${acc}%</b></div>
@@ -816,6 +841,8 @@
     delete overlay.dataset.result;
     root.classList.remove('paused', 'ended');
     st = newState();
+    st.cfg = DIFFS[opts.difficulty] || DIFFS.normal;
+    st.waves = st.cfg.waves;
     for (let i = 0; i < 90; i++) st.snow.push({ x: Math.random() * 600, y: Math.random() * H, v: 8 + Math.random() * 14, d: -4 - Math.random() * 6, p: Math.random() * 6, s: Math.random() < 0.15 ? 2 : 1 });
     input.value = '';
     input.placeholder = opts.mode === 'artikel' ? 'der / die / das  (o 1 · 2 · 3)' : 'Escribe la palabra en alemán y pulsa Enter';
@@ -852,5 +879,5 @@
     if (opts && opts.onExit) opts.onExit(choice);
   }
 
-  G.Battle = { start, isActive: () => active, matches, whyWrong, _state: () => st, _finish: (won) => finish(won), _step: (dt) => { update(dt); render(); } };
+  G.Battle = { start, DIFFS, isActive: () => active, matches, whyWrong, _state: () => st, _finish: (won) => finish(won), _step: (dt) => { update(dt); render(); } };
 })();
