@@ -37,6 +37,7 @@ src/rooms/artikel.js  Mazmorra «Artikel» (antigua; ya no tiene puerta, sigue a
 src/data/artikel-words.js  76 sustantivos A1 con artículo, traducción y reglas
 src/data/themen.js    Temas de práctica con su vocabulario, frases y respuestas de ejemplo
 src/practice.js       Menú de práctica «Üben»: modos Artikel y Schreiben
+src/battle.js         Batalla en el Bosque Nevado: enemigos, arco de luz y escritura
 src/sfx.js        Sonidos retro con Web Audio (M para silenciar)
 src/player.js     Personaje controlable
 src/main.js       Bucle del juego, cambio de sala, cámara, iluminación, interacción
@@ -57,6 +58,22 @@ y las opciones a la derecha, con paneles que entran deslizándose y sonidos mec�
 - Rondas de 10 con repaso espaciado; una palabra está dominada tras 3 aciertos seguidos sin pista.
   El progreso se guarda en `localStorage` (clave `ws423.practice`).
 - Para añadir un tema, agrega un objeto a `G.Themen` en `src/data/themen.js`.
+
+## Batalla: Schneewald (Bosque Nevado)
+
+Tras elegir modo y tema en «Üben», eliges arena: **Schneewald · Kampf** o **Ronda tranquila**.
+En el bosque, tu héroe se queda quieto junto a un brasero con su **arco de luz**, y goblins y orcos avanzan hacia ti.
+
+- Encima de cada enemigo aparece la palabra en español (en Artikel, el sustantivo alemán).
+- **Schreiben**: escribe la palabra en alemán y pulsa Enter (sustantivos con artículo: «das Bett»).
+  Se exigen mayúsculas y artículo correctos; para teclados sin diéresis vale ae / oe / ue / ss.
+- **Artikel**: escribe der / die / das (o pulsa 1 · 2 · 3) para el enemigo más cercano (marcado en dorado).
+  Si fallas, ese enemigo se enfurece y acelera.
+- Si fallas no puedes matarlo hasta escribirlo bien. Si te alcanza te quita **20 de vida** (tienes 100),
+  ves la respuesta correcta y la palabra vuelve más tarde.
+- 3 oleadas con velocidades variables; en la última llega un **jefe orco** que necesita dos palabras.
+- Al final: Sieg / Niederlage, precisión y lista de palabras para repasar. Esc pausa la batalla.
+- Los resultados alimentan el mismo repaso espaciado que el resto de la práctica.
 
 ## Mazmorra «Artikel» (antigua)
 

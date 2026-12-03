@@ -212,6 +212,61 @@
       btn('back', 'Zurück', null, null, 'quiet');
   }
 
+  // --- Elegir dónde practicar: batalla en el bosque o ronda tranquila ---
+  function screenArena() {
+    const tp = sel.topic, m = MODES[sel.mode];
+    setHeader(m.title + ' · Arena', '<b>↑↓</b> elegir · <b>Enter</b> aceptar · <b>Esc</b> atrás');
+    body.innerHTML =
+      `<div class="pr-q pr-item">«${esc(tp.title)}»<em>${esc(tp.es)}</em></div>` +
+      `<p class="pr-lead pr-item">¿Dónde quieres practicar?</p>` +
+      btn('battle', 'Schneewald · Kampf',
+        'Bosque nevado: goblins y orcos avanzan hacia ti. ' +
+        (sel.mode === 'artikel' ? 'Escribe el artículo del más cercano (o pulsa 1-2-3)' : 'Escribe su palabra en alemán') +
+        ' para dispararles con tu arco de luz. 3 oleadas y un jefe. Tienes 100 de vida; cada golpe quita 20.', null, 'big arena') +
+      btn('quiet', 'Ronda tranquila', '10 preguntas sin enemigos ni prisa', null, 'big') +
+      `<div class="pr-spacer"></div>` +
+      btn('back', 'Zurück', null, null, 'quiet');
+  }
+
+  // --- Lanzar la batalla: los paneles se retiran y el héroe se teletransporta ---
+  let inBattle = false;
+  function launchBattle() {
+    inBattle = true;
+    G.Sfx.clank(true);
+    root.classList.add('closing');
+    if (document.activeElement && root.contains(document.activeElement)) document.activeElement.blur();
+    const mode = sel.mode, topic = sel.topic;
+    setTimeout(() => {
+      root.classList.add('hidden');
+      root.classList.remove('closing');
+      cancelAnimationFrame(raf);
+      G.Battle.start({
+        mode, topic,
+        choose: (exclude) => chooseItem(mode, topic, exclude),
+        onWord: (it, ok, clean) => gradeWord(mode, topic, it, ok, clean),
+        onExit(choice) {
+          inBattle = false;
+          if (choice === 'leave') {
+            isOpen = false;
+            G.Input.reset();
+            if (onCloseCb) onCloseCb();
+            return;
+          }
+          // Volver al menú «Üben», en la lista de temas
+          root.classList.remove('hidden');
+          void root.offsetWidth;
+          root.classList.add('opening');
+          G.Sfx.clank();
+          setTimeout(() => root.classList.remove('opening'), 900);
+          body.innerHTML = '';
+          show(screenTopics, () => show(screenMain));
+          lastT = performance.now();
+          raf = requestAnimationFrame(drawPortrait);
+        },
+      });
+    }, 420);
+  }
+
   // ---------------------------------------------------------------------------
   // Rondas de preguntas
   // ---------------------------------------------------------------------------
@@ -220,13 +275,26 @@
     nextItem();
   }
 
-  function choose() {
-    const b = bucket(sel.mode, sel.topic);
-    const pool = itemsFor(sel.mode, sel.topic).filter((it) => !quiz.recent.includes(it.key));
+  // Elige una palabra al azar, dando más peso a las nuevas y a las falladas (repaso espaciado)
+  function chooseItem(mode, topic, exclude) {
+    const b = bucket(mode, topic);
+    const all = itemsFor(mode, topic);
+    let pool = all.filter((it) => !exclude.includes(it.key));
+    if (!pool.length) pool = all;
     const weights = pool.map((it) => { const x = boxOf(b, it); return x < 0 ? 16 : Math.pow(6 - Math.min(x, 5), 2); });
     let r = Math.random() * weights.reduce((a, c) => a + c, 0);
     for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) return pool[i]; }
     return pool[pool.length - 1];
+  }
+  const choose = () => chooseItem(sel.mode, sel.topic, quiz.recent);
+
+  // Guarda el resultado de una palabra (usado también por la batalla)
+  function gradeWord(mode, topic, it, ok, clean) {
+    const b = bucket(mode, topic);
+    const p = b[it.key] || (b[it.key] = { box: 0, ok: 0, fail: 0 });
+    if (ok) { if (clean) p.box = Math.min(5, p.box + 1); p.ok++; }
+    else { p.box = 0; p.fail++; }
+    save();
   }
 
   function nextItem() {
@@ -324,7 +392,9 @@
     mode(m) { sel.mode = m; show(screenTopics, () => show(screenMain)); },
     vocab() { sel.mode = null; show(screenTopics, () => show(screenMain)); },
     list(i) { sel.topic = G.Themen[+i]; show(screenList, () => show(screenTopics, () => show(screenMain))); },
-    start(i) { sel.topic = G.Themen[+i]; newRound(); },
+    start(i) { sel.topic = G.Themen[+i]; show(screenArena, () => show(screenTopics, () => show(screenMain))); },
+    quiet() { newRound(); },
+    battle() { launchBattle(); },
     again() { newRound(); },
     home() { sel.mode = null; show(screenMain); },
     back() { if (backFn) backFn(); else show(sel.mode ? screenTopics : screenMain, () => show(screenMain)); },
@@ -381,7 +451,7 @@
   // Teclado
   // ---------------------------------------------------------------------------
   function onKey(e) {
-    if (!isOpen || closing) return;
+    if (!isOpen || closing || inBattle) return;
     const k = e.key;
     const tgt = e.target instanceof Element ? e.target : document.body;
     const inInput = tgt.tagName === 'INPUT';

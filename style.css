@@ -504,7 +504,7 @@ html, body {
 .pr-q { font-size: 21px; font-weight: 700; color: #f8efd8; }
 .pr-q em { display: block; font-size: 16px; font-weight: 400; opacity: 0.75; }
 .pr-tip { white-space: pre-line; font-size: 15px; padding: 10px 14px; border-left: 3px solid var(--gold); background: rgba(201, 162, 39, 0.08); }
-.pr-body h3 {
+.pr-body h3, .bt-ov-body h3 {
   margin: 8px 0 0;
   font-family: "Cinzel", Georgia, serif;
   font-size: 16px;
@@ -543,3 +543,194 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   #practice *, #practice *::before { animation-duration: 0.01ms !important; transition: none !important; }
 }
+
+/* ==========================================================================
+   Batalla en el Bosque Nevado: escenario arriba, consola de mando abajo
+   ========================================================================== */
+#battle {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  background: #070b10;
+  font-family: "Alegreya", Georgia, serif;
+  color: #f1e4c8;
+}
+#battle.hidden { display: none; }
+
+.bt-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.bt-canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+
+.bt-top {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 20px);
+  padding: 3px 14px;
+  font-family: "Pixelify Sans", monospace;
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(10, 6, 4, 0.75);
+  border: 1px solid #6b5220;
+  pointer-events: none;
+}
+.bt-top b { color: #ffcc33; font-weight: 600; }
+
+/* Etiqueta con la palabra, encima de cada enemigo */
+.bt-labels, .bt-floats { position: absolute; inset: 0; pointer-events: none; }
+.bt-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 2px 9px 3px;
+  text-align: center;
+  white-space: nowrap;
+  background: linear-gradient(180deg, rgba(40, 14, 10, 0.92), rgba(18, 8, 6, 0.92));
+  border: 2px solid #6b5220;
+  box-shadow: 0 0 0 1px #0a0604, 0 3px 0 rgba(0, 0, 0, 0.6);
+  opacity: 0.82;
+  transition: opacity 0.15s, border-color 0.15s;
+}
+.bt-label b { display: block; font-size: 17px; line-height: 1.2; color: #f8efd8; text-shadow: 1px 1px 0 #000; }
+.bt-label small { display: block; font-size: 12px; opacity: 0.75; }
+.bt-label i { position: absolute; top: -9px; right: -8px; font-style: normal; font-size: 11px; padding: 0 4px; color: #1a0f0a; background: #c9a227; }
+.bt-label.front { opacity: 1; border-color: #f0d060; box-shadow: 0 0 0 1px #0a0604, 0 0 12px rgba(255, 200, 70, 0.6); }
+.bt-label.front b { color: #ffe9a0; }
+.bt-label.danger { border-color: #e05040; }
+.bt-label.danger.front { box-shadow: 0 0 0 1px #0a0604, 0 0 14px rgba(255, 80, 60, 0.75); animation: bt-pulse 0.5s ease-in-out infinite alternate; }
+.bt-label.locked { opacity: 0.4; }
+.bt-label.nope { animation: pr-hurt 0.35s linear; }
+@keyframes bt-pulse { to { filter: brightness(1.3); } }
+
+/* Textos flotantes: palabra acertada, daño, respuesta correcta */
+.bt-float {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 700;
+  font-size: 18px;
+  white-space: nowrap;
+  text-shadow: 2px 2px 0 #000, 0 0 8px rgba(0, 0, 0, 0.8);
+  animation: bt-rise 1.5s ease-out forwards;
+}
+.bt-float.good { color: #ffe9a0; }
+.bt-float.dmg { color: #ff5a4a; font-size: 26px; }
+.bt-float.miss { color: #ff9a8a; font-family: "Alegreya", Georgia, serif; font-size: 20px; }
+@keyframes bt-rise {
+  0% { opacity: 0; transform: translate(-50%, -60%) scale(0.7); }
+  15% { opacity: 1; transform: translate(-50%, -100%) scale(1.1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -260%) scale(1); }
+}
+
+/* Banner de cada oleada */
+.bt-banner { position: absolute; left: 50%; top: 32%; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; }
+.bt-banner.show { animation: bt-banner 2.2s ease-out both; }
+.bt-banner b {
+  display: block;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(36px, 7vw, 64px);
+  color: #ffcc33;
+  text-shadow: 0 0 18px rgba(255, 170, 0, 0.5), 3px 3px 0 #000;
+  letter-spacing: 4px;
+}
+.bt-banner span { font-size: 19px; text-shadow: 2px 2px 0 #000; }
+@keyframes bt-banner {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); }
+  15% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -70%); }
+}
+
+/* Consola de mando inferior: retrato + vida | escritura | información */
+.bt-console {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 150px;
+  gap: 16px;
+  align-items: center;
+  margin: 10px 14px 12px;
+  padding: 10px 16px;
+  flex-direction: row;
+}
+.bt-hero { display: flex; align-items: center; gap: 10px; }
+.bt-face {
+  width: 60px;
+  height: 60px;
+  image-rendering: pixelated;
+  background: radial-gradient(circle, #2a3a50, #0c1018);
+  border: 2px solid #c9a227;
+  box-shadow: 0 0 0 2px #0a0604, inset 0 0 10px #000;
+}
+.bt-hpwrap { flex: 1; }
+.bt-hp { height: 14px; background: #0a0604; border: 2px solid #6b5220; box-shadow: inset 0 2px 4px #000; }
+.bt-hp span { display: block; height: 100%; width: 100%; transition: width 0.35s ease-out; }
+.bt-hptext { display: block; margin-top: 3px; font-family: "Pixelify Sans", monospace; font-size: 13px; font-weight: 600; color: #f0d060; }
+
+.bt-type { display: flex; flex-direction: column; gap: 6px; }
+.bt-input {
+  width: 100%;
+  font-family: "Alegreya", Georgia, serif;
+  font-size: 24px;
+  padding: 7px 14px;
+  color: #f8efd8;
+  background: #0a0605;
+  border: 2px solid #c9a227;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 0 2px #0a0604, 0 0 12px rgba(255, 190, 60, 0.3);
+  outline: none;
+}
+.bt-input.shake { animation: pr-hurt 0.35s linear; border-color: #e05040; }
+.bt-tools { display: flex; align-items: center; gap: 10px; min-height: 26px; }
+.bt-umlauts { display: flex; gap: 4px; flex-shrink: 0; }
+.bt-umlauts .pr-key { min-width: 30px; font-size: 16px; padding: 1px 6px; }
+.bt-msg { font-size: 15px; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bt-msg.bad { color: #ff9a8a; opacity: 1; }
+
+.bt-info { font-size: 14px; }
+.bt-info div { display: flex; justify-content: space-between; padding: 1px 0; }
+.bt-info span { opacity: 0.7; }
+.bt-info b { color: #f0d060; }
+
+/* Pausa y resultados */
+.bt-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: radial-gradient(ellipse at center, rgba(10, 6, 4, 0.55), rgba(4, 2, 2, 0.9));
+  animation: pr-fade 0.3s ease-out both;
+}
+.bt-overlay.hidden { display: none; }
+.bt-panel { width: min(560px, 100%); max-height: 100%; padding: 0 0 14px; animation: pr-in-right 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+.bt-panel .pr-title { margin: -2px 40px 0; font-size: 30px; }
+.bt-panel .pr-title.lose { color: #ff7a6a; background: linear-gradient(180deg, #2a1010, #120606); }
+.bt-ov-body { padding: 16px 24px 4px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+.pr-summary.three { grid-template-columns: repeat(3, 1fr); }
+.pr-btn.arena .pr-btn-label::after { content: "  ⚔"; }
+
+/* Destello rojo al recibir un golpe */
+.bt-flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 40px rgba(220, 30, 20, 0.85); }
+.bt-flash.on { animation: bt-flash 0.5s ease-out; }
+@keyframes bt-flash { 0% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Teletransporte al bosque: fogonazo blanco-azulado */
+.bt-warp { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(circle, #ffffff 0%, #bfe8ff 40%, #6aa8e0 100%); }
+#battle.warping .bt-warp { animation: bt-warp 1.1s ease-out both; }
+@keyframes bt-warp { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1.3); } }
+#battle.paused .bt-canvas { filter: grayscale(0.6) brightness(0.6); }
+
+@media (max-width: 760px) {
+  .bt-console { grid-template-columns: 1fr; gap: 6px; margin: 6px 8px 8px; padding: 8px 10px; }
+  .bt-hero { order: 2; }
+  .bt-face { width: 36px; height: 36px; }
+  .bt-info { display: none; }
+  .bt-top { font-size: 11px; }
+  .bt-label b { font-size: 14px; }
+  .bt-msg { white-space: normal; font-size: 13px; }
+}
+#battle.paused .bt-labels, #battle.ended .bt-labels, #battle.paused .bt-banner, #battle.ended .bt-banner { visibility: hidden; }
