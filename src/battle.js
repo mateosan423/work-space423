@@ -798,6 +798,8 @@
     if (!active || overlay.dataset.result) return;
     st.phase = 'end';
     root.classList.add('ended');
+    G.Stats.add('battles');
+    if (won) G.Stats.add('wins');
     G.Sfx[won ? 'victory' : 'defeat']();
     const acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0;
     const review = [...st.missed.values()];

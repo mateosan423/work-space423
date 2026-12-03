@@ -230,7 +230,7 @@
   updateCamera(0, true);
   function step(dt) {
     t += dt;
-    const inMenu = G.Practice.isOpen();
+    const inMenu = G.Practice.isOpen() || G.Leaderboard.isOpen();
     if (!open && !changing && !inMenu) {
       player.update(dt, room);
       checkExits();
@@ -238,7 +238,8 @@
     }
     G.Agents.update(dt);
     updateCamera(dt, false);
-    if (!changing && !inMenu && !G.Practice.isOpen()) updateInteraction();
+    if (!changing && !inMenu && !G.Practice.isOpen() && !G.Leaderboard.isOpen()) updateInteraction();
+    if (inMenu) promptEl.classList.add('hidden');
     render(t, dt);
     G.Input.endFrame();
   }
