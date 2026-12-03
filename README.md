@@ -71,7 +71,17 @@ En el bosque, tu héroe se queda quieto junto a un brasero con su **arco de luz*
   Si fallas, ese enemigo se enfurece y acelera.
 - Si fallas no puedes matarlo hasta escribirlo bien. Si te alcanza te quita **20 de vida** (tienes 100),
   ves la respuesta correcta y la palabra vuelve más tarde.
-- 3 oleadas con velocidades variables; en la última llega un **jefe orco** que necesita dos palabras.
+- Dificultades (se recuerda la última elegida):
+
+  | | Fácil | Normal | Difícil |
+  |---|---|---|---|
+  | Velocidad de los enemigos | lenta | media | rápida |
+  | Aparición / a la vez | espaciada, 1-2 | media, 2-3 | seguida, 3-4 |
+  | Oleadas | 2 | 3 | 4 |
+  | Vida del jefe orco (palabras) | 2 | 3 | 5 |
+
+- Al elegir el tema, **Palabras y progreso** muestra cada palabra con su barra de aciertos seguidos
+  (3 sin pista para dominarla; un fallo la devuelve a 0), por separado para Artikel y Schreiben.
 - Al final: Sieg / Niederlage, precisión y lista de palabras para repasar. Esc pausa la batalla.
 - Los resultados alimentan el mismo repaso espaciado que el resto de la práctica.
 
