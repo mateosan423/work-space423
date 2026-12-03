@@ -804,6 +804,9 @@
     const acc = st.shots ? Math.round((100 * st.hits) / st.shots) : 0;
     const review = [...st.missed.values()];
     overlay.dataset.result = won ? 'win' : 'lose';
+    // EXP solo al completar (ganar) la batalla
+    const reward = won && opts.reward ? opts.reward({ words: st.words, acc, hp: st.hp }) : null;
+    const rewardBlock = G.Hero ? G.Hero.rewardHTML(reward) : '';
     showOverlay(`<div class="pr-title ${won ? '' : 'lose'}"><span>${won ? 'Sieg!' : 'Niederlage'}</span></div>
       <div class="bt-ov-body">
         <p class="pr-lead center">${won ? '¡Has defendido el bosque! Wunderbar.' : `Los orcos te han vencido en la oleada ${st.wave + 1} de ${st.waves.length}… ¡Weiter üben!`}<br><small>Dificultad: ${st.cfg.label}</small></p>
@@ -812,6 +815,7 @@
           <div>Precisión<b>${acc}%</b></div>
           <div>Vida<b>${st.hp}</b></div>
         </div>
+        ${rewardBlock}
         ${review.length ? `<h3>Para repasar</h3><ul class="pr-list cols">${review.map((it) => `<li>${it.t === 'n' ? `<span class="art-${it.g}">${it.g}</span> ${esc(it.de)}` : esc(it.de)} <em>${esc(it.es)}</em></li>`).join('')}</ul>` : '<p class="pr-small">Ninguna palabra te alcanzó. ¡Perfecto!</p>'}
         <button class="pr-btn big" data-act="retry">Nochmal<span class="pr-btn-sub">Volver a luchar en el bosque</span></button>
         <button class="pr-btn" data-act="menu">Menú Üben</button>
@@ -840,6 +844,7 @@
     labelsEl.innerHTML = '';
     floatsEl.innerHTML = '';
     overlay.classList.add('hidden');
+    if (opts.onBegin) opts.onBegin();
     delete overlay.dataset.result;
     root.classList.remove('paused', 'ended');
     st = newState();

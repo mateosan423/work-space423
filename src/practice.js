@@ -277,7 +277,7 @@
   }
 
   // --- Lanzar la batalla: los paneles se retiran y el héroe se teletransporta ---
-  let inBattle = false;
+  let inBattle = false, m0 = 0;
   function launchBattle() {
     inBattle = true;
     G.Sfx.clank(true);
@@ -291,6 +291,9 @@
       G.Battle.start({
         mode, topic, difficulty,
         choose: (exclude) => chooseItem(mode, topic, exclude),
+        // EXP al ganar: se cuentan las palabras dominadas por primera vez durante esta batalla
+        onBegin() { m0 = stats().mastered; },
+        reward: (r) => G.Hero.complete({ kind: difficulty, words: r.words, acc: r.acc, hp: r.hp, newMastered: Math.max(0, stats().mastered - m0) }),
         onWord: (it, ok, clean) => gradeWord(mode, topic, it, ok, clean),
         onExit(choice) {
           inBattle = false;
@@ -320,7 +323,7 @@
   // Rondas de preguntas
   // ---------------------------------------------------------------------------
   function newRound() {
-    quiz = { n: 0, correct: 0, streak: 0, best: 0, recent: [], item: null, phase: 'ask', hint: 0, timer: 0 };
+    quiz = { n: 0, correct: 0, streak: 0, best: 0, recent: [], item: null, phase: 'ask', hint: 0, timer: 0, m0: stats().mastered, reward: null };
     nextItem();
   }
 
@@ -422,11 +425,14 @@
   function screenSummary() {
     const total = itemsFor(sel.mode, sel.topic).length;
     const perfect = quiz.correct === ROUND;
+    // EXP al completar la ronda (una sola vez por ronda)
+    if (!quiz.reward) quiz.reward = G.Hero.complete({ kind: 'ruhig', correct: quiz.correct, total: ROUND, newMastered: Math.max(0, stats().mastered - quiz.m0) });
     setHeader('Ronda terminada', '<b>↑↓</b> elegir · <b>Enter</b> aceptar');
     body.innerHTML =
       `<div class="pr-score pr-item"><b>${quiz.correct}</b><span>/ ${ROUND}</span></div>` +
       `<div class="pr-lead pr-item center">${perfect ? '¡Ronda perfecta! Wunderbar.' : quiz.correct >= 7 ? 'Sehr gut! Las que fallaste volverán pronto.' : 'Weiter üben! Las que fallaste volverán antes.'}</div>` +
       `<div class="pr-summary pr-item"><div>Mejor racha<b>${quiz.best}</b></div><div>Dominadas<b>${masteredCount(sel.mode, sel.topic)}/${total}</b></div></div>` +
+      `<div class="pr-item">${G.Hero.rewardHTML(quiz.reward)}</div>` +
       `<p class="pr-small pr-item">Una palabra cuenta como dominada tras acertarla 3 veces seguidas (sin pista).</p>` +
       btn('again', 'Otra ronda', null, null, 'big') +
       btn('back', 'Cambiar tema', null, null) +

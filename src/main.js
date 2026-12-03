@@ -230,15 +230,16 @@
   updateCamera(0, true);
   function step(dt) {
     t += dt;
-    const inMenu = G.Practice.isOpen() || G.Leaderboard.isOpen();
+    const inMenu = G.Practice.isOpen() || G.Leaderboard.isOpen() || G.Hero.isOpen();
     if (!open && !changing && !inMenu) {
       player.update(dt, room);
       checkExits();
       if (room.update) room.update(dt, player, t, api);
+      if (G.Input.consume('i')) G.Hero.open();
     }
     G.Agents.update(dt);
     updateCamera(dt, false);
-    if (!changing && !inMenu && !G.Practice.isOpen() && !G.Leaderboard.isOpen()) updateInteraction();
+    if (!changing && !inMenu) updateInteraction();
     if (inMenu) promptEl.classList.add('hidden');
     render(t, dt);
     G.Input.endFrame();
