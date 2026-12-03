@@ -39,19 +39,15 @@
 
     // Los agentes también son interactuables: hablar con ellos.
     interactables() {
-      return this.list.map((a) => ({ name: a.name, desc: a.greeting, x: a.x, y: a.y - 10, r: 40 }));
+      return this.list.map((a) => ({ name: a.name, desc: a.greeting, x: a.x, y: a.y - 5, r: 20 }));
     },
 
     drawSeats(g, t) {
-      const pulse = 0.5 + 0.5 * Math.sin(t * 3);
+      const on = Math.floor(t * 3) % 2 === 0;
       for (const s of this.seats) {
-        g.fillStyle = `rgba(110, 200, 255, ${0.25 + pulse * 0.25})`;
-        g.beginPath();
-        g.ellipse(s.x, s.y, 8, 4, 0, 0, Math.PI * 2);
-        g.fill();
-        g.strokeStyle = 'rgba(160, 225, 255, 0.9)';
-        g.lineWidth = 1;
-        g.stroke();
+        const x = Math.round(s.x), y = Math.round(s.y);
+        G.px.ell(g, x, y, 4, 2, on ? '#6ec8ff' : '#3a8ac0');
+        G.px.ell(g, x, y, 2, 1, '#d8f2ff');
       }
     },
   };

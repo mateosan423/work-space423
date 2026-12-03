@@ -11,7 +11,7 @@
     }
 
     box(x = this.x, y = this.y) {
-      return { x: x - 7, y: y - 6, w: 14, h: 6 }; // caja de colisión en los pies
+      return { x: x - 4, y: y - 3, w: 8, h: 3 }; // caja de colisión en los pies
     }
 
     update(dt, world) {
@@ -23,7 +23,7 @@
       if (this.moving) {
         if (Math.abs(a.x) > Math.abs(a.y)) this.dir = a.x > 0 ? 'right' : 'left';
         else this.dir = a.y > 0 ? 'down' : 'up';
-        this.anim += dt * (run ? 15 : 10);
+        this.anim += dt * (run ? 11 : 7.5);
 
         // Movimiento por ejes separados: permite deslizarse por paredes y muebles
         const nx = this.x + a.x * speed * dt;

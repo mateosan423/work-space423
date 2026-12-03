@@ -5,7 +5,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: #0b0706;
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: "Pixelify Sans", monospace;
   color: #f1e4c8;
   user-select: none;
   -webkit-user-select: none;
@@ -16,78 +16,87 @@ html, body {
   width: 100vw;
   height: 100vh;
   touch-action: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 #hud {
   position: fixed;
-  top: 14px;
-  left: 16px;
+  top: 12px;
+  left: 14px;
   pointer-events: none;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+  text-shadow: 2px 2px 0 #000;
 }
 
 #hud .title {
-  font-size: 26px;
-  letter-spacing: 1px;
-  color: #ffd98a;
+  font-size: 28px;
+  font-weight: 600;
+  color: #ffd45c;
 }
 
 #hud .hint {
-  margin-top: 4px;
+  margin-top: 2px;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
-  font-size: 13px;
-  opacity: 0.8;
-  max-width: 520px;
+  gap: 2px 14px;
+  font-size: 14px;
+  opacity: 0.85;
+  max-width: 560px;
 }
 
-#hud .hint b { color: #ffd98a; font-weight: normal; }
+#hud .hint b { color: #ffd45c; font-weight: 600; }
 
-#prompt {
+/* Cajas estilo retro: bordes duros, sombra sin difuminar */
+#prompt, #dialog {
   position: fixed;
   left: 50%;
-  bottom: 64px;
   transform: translateX(-50%);
-  padding: 8px 16px;
-  background: rgba(20, 11, 7, 0.85);
-  border: 1px solid #7a5230;
-  border-radius: 6px;
-  font-size: 15px;
+  background: #1a0f0a;
+  border: 3px solid #c9a227;
+  outline: 3px solid #1a0f0a;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.6);
+  image-rendering: pixelated;
+}
+
+#prompt {
+  bottom: 60px;
+  padding: 6px 14px;
+  font-size: 17px;
   pointer-events: none;
   white-space: nowrap;
 }
 
-#prompt b { color: #ffd98a; font-weight: normal; }
+#prompt b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  background: #c9a227;
+  color: #1a0f0a;
+  font-weight: 600;
+}
 
 #dialog {
-  position: fixed;
-  left: 50%;
-  bottom: 28px;
-  transform: translateX(-50%);
-  width: min(560px, calc(100vw - 32px));
-  padding: 16px 20px 12px;
-  background: rgba(20, 11, 7, 0.94);
-  border: 2px solid #8a5d34;
-  border-radius: 8px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+  bottom: 26px;
+  width: min(580px, calc(100vw - 32px));
+  padding: 14px 18px 10px;
 }
 
 #dialog .name {
-  font-size: 18px;
-  color: #ffd98a;
+  font-size: 20px;
+  font-weight: 600;
+  color: #ffd45c;
   margin-bottom: 6px;
 }
 
 #dialog .text {
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: 17px;
+  line-height: 1.45;
   white-space: pre-line;
 }
 
 #dialog .close {
-  margin-top: 10px;
-  font-size: 12px;
+  margin-top: 8px;
+  font-size: 13px;
   opacity: 0.6;
   text-align: right;
 }
@@ -95,6 +104,6 @@ html, body {
 .hidden { display: none; }
 
 @media (max-width: 640px) {
-  #hud .title { font-size: 20px; }
+  #hud .title { font-size: 22px; }
   #hud .hint { display: none; }
 }
