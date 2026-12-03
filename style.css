@@ -1,0 +1,100 @@
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #0b0706;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #f1e4c8;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#game {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  touch-action: none;
+}
+
+#hud {
+  position: fixed;
+  top: 14px;
+  left: 16px;
+  pointer-events: none;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+#hud .title {
+  font-size: 26px;
+  letter-spacing: 1px;
+  color: #ffd98a;
+}
+
+#hud .hint {
+  margin-top: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+  opacity: 0.8;
+  max-width: 520px;
+}
+
+#hud .hint b { color: #ffd98a; font-weight: normal; }
+
+#prompt {
+  position: fixed;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  background: rgba(20, 11, 7, 0.85);
+  border: 1px solid #7a5230;
+  border-radius: 6px;
+  font-size: 15px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+#prompt b { color: #ffd98a; font-weight: normal; }
+
+#dialog {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 32px));
+  padding: 16px 20px 12px;
+  background: rgba(20, 11, 7, 0.94);
+  border: 2px solid #8a5d34;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+}
+
+#dialog .name {
+  font-size: 18px;
+  color: #ffd98a;
+  margin-bottom: 6px;
+}
+
+#dialog .text {
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-line;
+}
+
+#dialog .close {
+  margin-top: 10px;
+  font-size: 12px;
+  opacity: 0.6;
+  text-align: right;
+}
+
+.hidden { display: none; }
+
+@media (max-width: 640px) {
+  #hud .title { font-size: 20px; }
+  #hud .hint { display: none; }
+}

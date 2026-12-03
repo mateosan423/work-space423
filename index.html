@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>La Taberna · work-space423</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="title">La Taberna</div>
+    <div class="hint">
+      <span><b>WASD</b> / flechas: moverte</span>
+      <span><b>Shift</b>: correr</span>
+      <span><b>E</b>: interactuar</span>
+      <span><b>G</b>: sitios de agentes</span>
+    </div>
+  </div>
+
+  <div id="prompt" class="hidden"></div>
+
+  <div id="dialog" class="hidden">
+    <div class="name"></div>
+    <div class="text"></div>
+    <div class="close">E o Esc para cerrar</div>
+  </div>
+
+  <!-- Orden de carga: cada archivo añade su pieza al objeto global G -->
+  <script src="src/config.js"></script>
+  <script src="src/input.js"></script>
+  <script src="src/character.js"></script>
+  <script src="src/agents.js"></script>
+  <script src="src/world.js"></script>
+  <script src="src/player.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

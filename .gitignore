@@ -1,0 +1,12 @@
+# Secretos y claves (nunca subir)
+.env
+.env.*
+
+# Herramientas locales
+.claude/
+.vercel/
+node_modules/
+
+# Sistema
+.DS_Store
+Thumbs.db
