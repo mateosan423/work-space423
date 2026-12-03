@@ -43,21 +43,37 @@
     });
   }
 
-  function render() {
+  // rows: jugadores reales de la nube (null = aún cargando o sin cuenta)
+  function render(rows, error) {
     const s = G.Stats.get();
     const p = G.Practice.stats();
-    const me = { name: 'Abenteurer', desc: 'tú', mastered: p.mastered, hours: s.played / 3600, me: true };
-    const table = RIVALS.concat(me).sort((a, b) => b.mastered - a.mastered || b.hours - a.hours);
+    const acc = G.Account || { nickname: 'Abenteurer', online: false };
+    const nick = acc.nickname;
+    const me = { name: nick, desc: 'tú', mastered: p.mastered, hours: s.played / 3600, me: true };
+    let table;
+    if (acc.online && rows) {
+      // Tabla global: todos los jugadores con cuenta (tus cifras locales son las más recientes)
+      table = rows.map((r) => (r.id === acc.id ? me : { name: r.nickname, desc: `${r.wins} victorias`, mastered: r.mastered, hours: r.played_seconds / 3600 }));
+      if (!table.includes(me)) table.push(me);
+      table.sort((a, b) => b.mastered - a.mastered || b.hours - a.hours);
+    } else if (acc.online) {
+      table = [me];
+    } else {
+      table = RIVALS.concat(me).sort((a, b) => b.mastered - a.mastered || b.hours - a.hours);
+    }
     const pos = table.indexOf(me) + 1;
+    const note = acc.online
+      ? (rows ? `Tabla de todos los jugadores · ${rows.length} con cuenta` : error ? 'No se pudo cargar la tabla global (sin conexión).' : 'Cargando la tabla de todos los jugadores…')
+      : 'Juegas como invitado: estos rivales son de mentira. Crea una cuenta para entrar en la tabla de todos los jugadores.';
     const nxt = nextRank(p.mastered);
     const medal = (i) => (i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '');
 
     body.innerHTML = `
-      <p class="rk-sub">Tabla de clasificación de la taberna</p>
+      <p class="rk-sub">${esc(note)}</p>
       <div class="rk-me">
         <canvas class="rk-face" width="20" height="20"></canvas>
         <div class="rk-me-info">
-          <div class="rk-name">Abenteurer <span>${rankOf(p.mastered)}</span></div>
+          <div class="rk-name">${esc(nick)} <span>${rankOf(p.mastered)}</span></div>
           <div class="rk-pos">Puesto <b>${pos}</b> de ${table.length}</div>
           <div class="rk-next">${nxt ? `Te faltan ${nxt[0] - p.mastered} palabras para «${nxt[1]}»` : 'Has alcanzado el título más alto'}</div>
         </div>
@@ -71,7 +87,7 @@
         <div><span>Batallas ganadas</span><b>${s.wins}/${s.battles}</b><i style="--w:${s.battles ? (100 * s.wins) / s.battles : 0}%"></i></div>
       </div>
       <table class="rk-table">
-        <thead><tr><th>#</th><th>Nombre</th><th>Dominadas</th><th>Horas</th></tr></thead>
+        <thead><tr><th>#</th><th>Apodo</th><th>Dominadas</th><th>Horas</th></tr></thead>
         <tbody>${table.map((r, i) => `
           <tr class="${r.me ? 'me' : ''}">
             <td><span class="rk-medal ${medal(i)}">${i + 1}</span></td>
@@ -100,7 +116,14 @@
     isOpen = true;
     closing = false;
     G.Input.reset();
-    render();
+    render(null);
+    if (G.Account && G.Account.online) {
+      // Sube tus cifras y descarga la tabla de todos los jugadores
+      G.Account.sync()
+        .then(() => G.Account.top(20))
+        .then((rows) => { if (isOpen) render(rows); })
+        .catch(() => { if (isOpen) render(null, true); });
+    }
     root.classList.remove('hidden', 'closing');
     void root.offsetWidth;
     root.classList.add('opening');

@@ -23,6 +23,7 @@
   G.Stats = {
     get: () => ({ ...data }),
     add(key, n = 1) { data[key] = (data[key] || 0) + n; save(); },
+    flush: save, // guarda ya (antes de subir la partida a la nube)
     // "1 h 32 min" / "12 min"
     formatTime(sec) {
       const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
