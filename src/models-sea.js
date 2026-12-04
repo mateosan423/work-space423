@@ -1,4 +1,4 @@
-// Modelos 3D del mundo A1 (Atlantis): ruinas grecorromanas de mármol, el panteón, la estatua de Poseidón,
+// Modelos 3D del mundo A2 (Atlantis): ruinas grecorromanas de mármol, el panteón, la estatua de Poseidón,
 // el arrecife del Caribe colombiano (corales, abanicos de mar, esponjas, anémonas, pastos marinos) y su fauna
 // animada (peces loro, ángel, cirujano, sargento, pargo, pez león, tortuga carey, raya águila, caballito de mar)
 // y la ballena jorobada que lleva de vuelta a la superficie.

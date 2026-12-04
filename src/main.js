@@ -56,12 +56,13 @@
   }
 
   // ---- Cambio de sala con fundido a negro ----
-  // Cada nivel es un mundo (A1: Atlantis · A2: la taberna). Al pasar de uno a otro sale una pantalla de carga.
+  // Cada nivel es un mundo (A1: el infierno · A2: Atlantis · B1: la taberna, donde se empieza). Al pasar de uno a otro sale una pantalla de carga.
   const WORLDS = {
-    a1: { title: 'Atlantis', sub: 'Mundo A1 · Deutsch für Anfänger', cls: 'a1' },
-    a2: { title: 'La Taberna', sub: 'Mundo A2 · Deutsch für Fortgeschrittene Anfänger', cls: 'a2' },
+    a1: { title: 'Die Hölle', sub: 'Mundo A1 · Deutsch für Anfänger', cls: 'hell' },
+    a2: { title: 'Atlantis', sub: 'Mundo A2 · Deutsch für Fortgeschrittene Anfänger', cls: 'sea' },
+    b1: { title: 'La Taberna', sub: 'Mundo B1 · Deutsch für die Mittelstufe', cls: 'tavern' },
   };
-  const worldOf = (r) => r.world || 'a2';
+  const worldOf = (r) => r.world || 'b1';
   const loadEl = document.createElement('div');
   loadEl.id = 'loadcard';
   loadEl.innerHTML = '<div class="lc-title"></div><div class="lc-sub"></div><div class="lc-dots"><i></i><i></i><i></i></div>';

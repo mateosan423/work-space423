@@ -1,9 +1,9 @@
-// Mundo A1 · Sala: Atlantis (44x30 casillas). La ciudad sumergida bajo el mar.
+// Mundo A2 · Sala: Atlantis (44x30 casillas). La ciudad sumergida bajo el mar.
 // Al norte, el panteón (pórtico de columnas y rotonda con cúpula): su puerta lleva al interior.
 // Una avenida de mármol baja hasta una plaza con la estatua de Poseidón y se cruza con una calle.
 // Entre las ruinas crece el arrecife del Caribe colombiano y nada su fauna. Al este flota una ballena
 // jorobada: tocarla te lleva de vuelta a la superficie (la playa de la costa).
-// Se llega al tocar el agua en la costa (mundo A2).
+// Se llega al tocar el agua en la costa (mundo B1).
 (function () {
   const K = G.RoomKit;
   const { T, OL, rect, ell, rng } = K;
@@ -111,13 +111,14 @@
   // ---------------------------------------------------------------------------
   G.Rooms.atlantis = function () {
     const room = K.makeRoom('atlantis', 'Atlantis · Die versunkene Stadt', MW, MH);
-    room.world = 'a1';
+    room.world = 'a2';
     const r = rng(7070);
     room.darkness = 'rgba(0, 34, 52, 0.38)';
     room.staticCanvas = buildStatic();
     room.spawns = {
       desdeSuperficie: { x: CXA, y: 368, dir: 'up' },
       desdePanteon: { x: CXA, y: TEMPLE.z + 10, dir: 'down' },
+      desdeInfierno: { x: 286, y: 430, dir: 'left' },
     };
     const busy = [];
     const mark = (x, z, rr) => busy.push({ x, z, rr });
@@ -179,6 +180,16 @@
       room.exit(x - 64, z - 10, 128, 20, 'costa', 'desdeMar');
       room.interact('Ballena', '«der Wal» = la ballena · «groß» = grande.\nTócala y te llevará a la superficie.', x - 70, z, 20, 'costa:desdeMar');
       mark(x, z, 80);
+    }
+
+    // --- La grieta del fondo del mar: baja al infierno (mundo A1) ---
+    {
+      const ax = 232, az = 430, ar = 22;
+      room.objects.push({ sortY: 0, m3d: { kind: 'abyss', x: ax, z: az, r: ar, gy: 0, blob: 0 }, draw(g) { ell(g, ax, az, ar, Math.round(ar * 0.7), '#ff5a1a'); ell(g, ax, az, ar - 3, Math.round(ar * 0.7) - 3, '#120404'); } });
+      room.exit(ax - 12, az - 8, 24, 16, 'infierno', 'desdeMar');
+      room.interact('Grieta', '«das Loch» = el agujero.\nAbajo brilla algo rojo y hace calor… Entra para bajar al infierno (mundo A1).', ax + ar + 8, az, 22, 'infierno:desdeMar');
+      room.light(ax, az, 80, 0.8, [255, 80, 30]);
+      mark(ax, az, ar + 30);
     }
 
     // --- Arrecife: corales, abanicos, esponjas, anémonas, pastos marinos, estrellas y caracoles ---

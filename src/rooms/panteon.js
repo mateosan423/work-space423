@@ -1,5 +1,5 @@
-// Mundo A1 · Sala: El panteón (24x15 casillas). El interior del templo de Atlantis: es la «casa» del mundo A1,
-// como la taberna lo es del A2. Suelo de mármol con un mosaico del mar, dos filas de columnas, la estatua
+// Mundo A2 · Sala: El panteón (24x15 casillas). El interior del templo de Atlantis: es la «casa» del mundo A2,
+// como la taberna lo es del B1. Suelo de mármol con un mosaico del mar, dos filas de columnas, la estatua
 // de Poseidón al fondo entre dos pebeteros de fuego azul, ánforas y bancos de mármol. Por el óculo del techo
 // entra un haz de luz del mar. La puerta de abajo vuelve a la ciudad.
 (function () {
@@ -73,7 +73,7 @@
 
   G.Rooms.panteon = function () {
     const room = K.makeRoom('panteon', 'El panteón · Der Tempel', MW, MH);
-    room.world = 'a1';
+    room.world = 'a2';
     room.darkness = 'rgba(0, 24, 36, 0.4)';
     room.staticCanvas = buildStatic();
     room.spawns = { entrada: { x: CX, y: WH - T - 26, dir: 'up' } };

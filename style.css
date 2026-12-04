@@ -145,7 +145,7 @@ html, body {
 }
 #fade.on { opacity: 1; }
 
-/* Pantalla de carga al cambiar de mundo (A1 Atlantis · A2 la taberna) */
+/* Pantalla de carga al cambiar de mundo (A1 el infierno · A2 Atlantis · B1 la taberna) */
 #loadcard {
   position: fixed;
   inset: 0;
@@ -160,12 +160,14 @@ html, body {
   color: #f3ecd2;
 }
 #loadcard.on { display: flex; }
-#loadcard.a1 { background: radial-gradient(ellipse at 50% 20%, #1f7a8c 0%, #0b4552 45%, #04161c 100%); }
-#loadcard.a2 { background: radial-gradient(ellipse at 50% 30%, #3a2416 0%, #1a0f0a 55%, #0b0706 100%); }
+#loadcard.sea { background: radial-gradient(ellipse at 50% 20%, #1f7a8c 0%, #0b4552 45%, #04161c 100%); }
+#loadcard.tavern { background: radial-gradient(ellipse at 50% 30%, #3a2416 0%, #1a0f0a 55%, #0b0706 100%); }
 #loadcard .lc-title { font-family: 'Cinzel', serif; font-size: clamp(34px, 7vw, 72px); letter-spacing: 0.08em; text-shadow: 0 3px 0 #000a; }
 #loadcard .lc-sub { font-size: clamp(14px, 2.2vw, 20px); opacity: 0.85; }
-#loadcard.a1 .lc-title { color: #c8f6ff; }
-#loadcard.a2 .lc-title { color: #f0c46a; }
+#loadcard.sea .lc-title { color: #c8f6ff; }
+#loadcard.tavern .lc-title { color: #f0c46a; }
+#loadcard.hell { background: radial-gradient(ellipse at 50% 70%, #a8280e 0%, #4a0a06 45%, #120202 100%); }
+#loadcard.hell .lc-title { color: #ffb050; text-shadow: 0 0 14px #ff3a10, 0 3px 0 #000a; }
 #loadcard .lc-dots { display: flex; gap: 8px; margin-top: 14px; }
 #loadcard .lc-dots i { width: 8px; height: 8px; background: currentColor; animation: lcdot 0.9s steps(2) infinite; }
 #loadcard .lc-dots i:nth-child(2) { animation-delay: 0.3s; }

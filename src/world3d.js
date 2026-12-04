@@ -158,15 +158,22 @@
     const indoor = d.kind === 'indoor';
     const sea = d.env === 'sea';                       // bajo el mar (Atlantis)
     const ash = d.env === 'ash';                       // bosque quemado: humo, ceniza y brasas
-    const FOG = d.fog !== undefined ? d.fog : indoor ? 0x0b0706 : sea ? 0x08384a : ash ? 0x2a1d17 : 0x0a1324;
+    const hell = d.env === 'hell';                     // el infierno: lava, roca negra y cielo rojo
+    const FOG = d.fog !== undefined ? d.fog : indoor ? 0x0b0706 : sea ? 0x08384a : ash ? 0x2a1d17 : hell ? 0x3a0a06 : 0x0a1324;
     scene.background = new THREE.Color(FOG);
-    scene.fog = indoor ? new THREE.Fog(FOG, 230, 600) : sea ? new THREE.Fog(FOG, 120, 430) : ash ? new THREE.Fog(FOG, 130, 450) : new THREE.Fog(FOG, 170, 520);
+    scene.fog = indoor ? new THREE.Fog(FOG, 230, 600) : sea ? new THREE.Fog(FOG, 120, 430) : ash ? new THREE.Fog(FOG, 130, 450) : hell ? new THREE.Fog(FOG, 120, 440) : new THREE.Fog(FOG, 170, 520);
     const w = { room, scene, indoor, stands: [], anims: [], lights: [], glows: [], k: 0 };
 
     if (indoor) {
       // Interior: penumbra cálida (las antorchas hacen el resto); el panteón la pide más fría
       const hm = d.hemi || [0x9a8aa0, 0x2a1c14, 0.5];
       scene.add(new THREE.HemisphereLight(hm[0], hm[1], hm[2]));
+    } else if (hell) {
+      // El infierno: el cielo es humo rojo y la lava ilumina desde abajo
+      scene.add(new THREE.HemisphereLight(0xff7a4a, 0x2a0604, 0.62));
+      const glow = new THREE.DirectionalLight(0xff5a2a, 0.35);
+      glow.position.set(100, 200, 160);
+      scene.add(glow);
     } else if (ash) {
       // Bosque quemado: el cielo es humo teñido de naranja y el sol bajo se cuela entre los troncos
       scene.add(new THREE.HemisphereLight(0xb08a70, 0x1a120e, 0.72));
@@ -212,9 +219,9 @@
         const n = hash(x, y);
         // fuera, nieve; bajo el mar, arena clara del fondo
         // (bosque quemado: ceniza)
-        g.fillStyle = sea ? (n < 0.33 ? '#c9c2a2' : n < 0.66 ? '#d2cbab' : '#c2bb9b') : ash ? (n < 0.33 ? '#3a3430' : n < 0.66 ? '#433c37' : '#332d2a') : n < 0.33 ? '#cdd9e6' : n < 0.66 ? '#d3dfeb' : '#c7d4e2';
+        g.fillStyle = sea ? (n < 0.33 ? '#c9c2a2' : n < 0.66 ? '#d2cbab' : '#c2bb9b') : ash ? (n < 0.33 ? '#3a3430' : n < 0.66 ? '#433c37' : '#332d2a') : hell ? (n < 0.33 ? '#241614' : n < 0.66 ? '#2c1a17' : '#1e1210') : n < 0.33 ? '#cdd9e6' : n < 0.66 ? '#d3dfeb' : '#c7d4e2';
         g.fillRect(x, y, 2, 2);
-        if (n > 0.97) { g.fillStyle = sea ? '#e8e2c8' : ash ? '#c03a12' : '#f2f7fc'; g.fillRect(x, y, 1, 1); }
+        if (n > 0.97) { g.fillStyle = sea ? '#e8e2c8' : ash ? '#c03a12' : hell ? '#ff5a1a' : '#f2f7fc'; g.fillRect(x, y, 1, 1); }
       }
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(40, 40);
@@ -338,6 +345,7 @@
       };
       if (sea) w.parts = [parts(900, -16, -6, 0xd0f8ff, 1.2)];
       else if (ash) w.parts = [parts(1300, 3, 8, 0x8a8580, 1.4), parts(260, -12, -4, 0xff8a3a, 1.3, true)];
+      else if (hell) w.parts = [parts(600, 3, 7, 0x3a2a26, 1.5), parts(700, -22, -8, 0xff7a2a, 1.4, true)];
       else w.parts = [parts(2400, 10, 26, 0xf0f6ff, 1.6)];
     }
     return w;
@@ -417,7 +425,30 @@
       g.fillStyle = '#8a8478'; g.fillRect(0, h - 6, len, 6);       // zócalo
       g.fillStyle = '#a8a294'; g.fillRect(0, h - 6, len, 1);
     }
-    const sides = d.sideStyle === 'wood' ? planks : d.sideStyle === 'marble' ? marble : stones;
+    // Paredes del infierno (la posada): bloques de basalto con grietas de lava y cadenas colgando
+    function hellstone(g, len, h) {
+      g.fillStyle = '#0e0606'; g.fillRect(0, 0, len, h);
+      for (let y = 0, row = 0; y < h; y += 7, row++) {
+        let x = -Math.floor(hash(row, 77) * 12) - (row % 2) * 7;
+        while (x < len) {
+          const bw = 12 + Math.floor(hash(x + 300, row) * 12), n = hash(x, row * 5 + 9);
+          g.fillStyle = n < 0.33 ? '#2a1a18' : n < 0.66 ? '#22140f' : '#30201c';
+          g.fillRect(x, y, bw - 1, 6);
+          g.fillStyle = '#3e2a24'; g.fillRect(x, y, bw - 1, 1);
+          x += bw;
+        }
+      }
+      // grietas de lava que bajan por la pared
+      for (let k = 0; k < len / 30; k++) {
+        let x = Math.floor(hash(k, 81) * len);
+        for (let y = Math.floor(hash(k, 82) * h * 0.4); y < h - 4; y += 2) { x += Math.round((hash(k, y) - 0.5) * 2); g.fillStyle = y % 6 ? '#ff5a1a' : '#ffb040'; g.fillRect(x, y, 1, 2); }
+      }
+      // cadenas
+      for (let x = 24; x < len; x += 64) for (let y = 0; y < h * 0.5; y += 3) { g.fillStyle = y % 6 ? '#4a4a52' : '#2a2a30'; g.fillRect(x, y, 2, 2); }
+      g.fillStyle = '#ff3a10'; g.fillRect(0, h - 6, len, 1);
+      g.fillStyle = '#080404'; g.fillRect(0, h - 5, len, 5);
+    }
+    const sides = d.sideStyle === 'wood' ? planks : d.sideStyle === 'marble' ? marble : d.sideStyle === 'hell' ? hellstone : stones;
     const SZ0 = 2 * T, SZ1 = H - T, SL = SZ1 - SZ0;  // las laterales van de la pared del fondo al murete
     const left = canvasTex(SL, HW), right = canvasTex(SL, HW);
     const rcol = (z) => z - SZ0;                     // pared derecha: la textura va de norte a sur
@@ -1324,7 +1355,7 @@
       flames(x, y + 3.9, z, 6, 8, FIRE, seed, 0.7);
     }
 
-    // Modelos de otros archivos (src/models-sea.js: el mundo A1, Atlantis)
+    // Modelos de otros archivos (src/models-sea.js: Atlantis; src/models-ash.js: el bosque quemado; src/models-hell.js: el infierno)
     for (const f of G.Models3D || []) Object.assign(MODELS, f({ THREE, add, B, C, mat, tex, px, noise, M, w, flames, group, hash }));
 
     // --- Árboles con instancias ---

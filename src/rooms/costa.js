@@ -231,8 +231,8 @@
       if (y >= PIER.z0 + 3 && y + 2 <= PIER.z1 - 3) room.solid(PIER.x1, y, WW - PIER.x1, 2);
       else room.solid(Math.round(shore(y)) + 2, y, WW, 2);
     }
-    room.interact('El mar', '«das Meer» = el mar · «die Welle» = la ola.\n«der Strand» = la playa · «der Sand» = la arena.\nBajo el agua duerme Atlantis (mundo A1): toca el agua para bajar.', S0 - 20, 10 * T, 22);
-    // Tocar el agua (la orilla o el final del muelle) carga el mundo A1: Atlantis
+    room.interact('El mar', '«das Meer» = el mar · «die Welle» = la ola.\n«der Strand» = la playa · «der Sand» = la arena.\nBajo el agua duerme Atlantis (mundo A2): toca el agua para bajar.', S0 - 20, 10 * T, 22);
+    // Tocar el agua (la orilla o el final del muelle) carga el mundo A2: Atlantis
     for (let y = 0; y < WH; y += 4) {
       if (y >= PIER.z0 && y < PIER.z1) continue;
       const s = Math.min(shore(y), shore(y + 2), shore(y + 4));
