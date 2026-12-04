@@ -503,15 +503,16 @@
     {
       const { x, y } = GATE;
       const D = G.DemonArt;
-      room.solid(x - 41, y - 8, 26, 8);              // muro izquierdo
-      room.solid(x + 15, y - 8, 26, 8);              // muro derecho
+      room.solid(x - 41, y - 22, 26, 22);            // muro izquierdo
+      room.solid(x + 15, y - 22, 26, 22);            // muro derecho
       room.solid(x - 15, y - 22, 30, 8);             // fondo del hueco (no se ve: la escalera baja)
+      room.solid(x - 41, y - 76, 82, 54);            // el mausoleo que hay detrás de la puerta
       room.exit(x - 12, y - 14, 24, 6, 'mazmorra', 'entrada');
       let open = 0, flare = 0;
       const near = () => { const P = gateWatch.p; return P && Math.abs(P.x - x) < 26 && P.y > y - 24 && P.y < y + 34; };
       room.objects.push({
         sortY: y,
-        bb: [x - 44, y - D.GATE.top - 1, x + 44, y + 4], anim: true,
+        bb: [x - 44, y - D.GATE.top - 1, x + 44, y + 4], anim: true, fixed: true,
         draw(g, t) {
           const tgt = near() ? 1 : 0;
           const dt = Math.min(0.05, Math.max(0, t - (this.lt || t)));
@@ -615,6 +616,7 @@
       FW, DY0, DY1, DCY,
       prints,
       camZones: [{ x: GATE.x, z: GATE.y + 30, r: 110, pitch: 0.42, lift: 34 }],  // ver entera la puerta del demonio
+      crypt: { x: GATE.x, z0: GATE.y - 76, z1: GATE.y - 2, w: 78, h: 44 },          // mausoleo detrás de la puerta
       pine,
       windows: [[4 * T, 6 * T - 6], [16 * T, 18 * T - 6]],
       lights: [

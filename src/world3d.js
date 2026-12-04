@@ -221,6 +221,7 @@
       mesh.rotation.order = 'YXZ';
       stands.add(mesh);
       w.stands.push(mesh);
+      mesh.userData.fixed = !!o.fixed;          // fijo: no gira con la cámara (la puerta de la mazmorra)
       if (o.anim) w.anims.push(paint);
       addBlob(blobs, (x0 + x1) / 2, o.sortY, Math.max(4, bw * 0.32), Math.max(2, bw * 0.14));
     }
@@ -263,6 +264,11 @@
     if (!indoor) {
       w.facade = buildFacade(d, H);
       scene.add(w.facade.group);
+    }
+    // Mausoleo de piedra detrás de la puerta de la mazmorra
+    if (!indoor && d.crypt) {
+      w.crypt = buildCrypt(d.crypt);
+      scene.add(w.crypt);
     }
 
     // Luces
@@ -420,6 +426,124 @@
       fade(rightMesh, cam.x > W - T);
     }
     return { group, update };
+  }
+
+  // Mausoleo de la mazmorra: un bloque de piedra azulada (como el arco de la puerta) metido en el bosque,
+  // con cornisa nevada, tejado a cuatro aguas cubierto de nieve y dos pináculos con calaveras.
+  // c = { x, z0 (fondo), z1 (frente, justo detrás de la puerta), w (ancho), h (alto de los muros) }
+  function buildCrypt(c) {
+    const group = new THREE.Group();
+    const W = c.w, H = c.h, D = c.z1 - c.z0, cz = (c.z0 + c.z1) / 2;
+    const STONE = ['#4b5160', '#57606e', '#434856', '#505868'];
+    // un poco de brillo propio: los muros que no miran a ninguna luz no se quedan negros
+    const phong = (tex, extra) => new THREE.MeshPhongMaterial(Object.assign({ map: tex, specular: 0x000000, shininess: 0, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.2 }, extra || {}));
+
+    function stoneTex(w, h, seed, snowTop) {
+      const t = canvasTex(w, h), g = t.g;
+      g.fillStyle = '#262a33'; g.fillRect(0, 0, w, h);
+      for (let y = h - 7, row = 0; y > -7; y -= 7, row++) {
+        let x = -Math.floor(hash(row, seed) * 12) - (row % 2) * 6;
+        while (x < w) {
+          const bw = 9 + Math.floor(hash(x + 300, row + seed) * 8);
+          g.fillStyle = STONE[Math.floor(hash(x, row * 5 + seed) * 4)];
+          g.fillRect(x, y, bw - 1, 6);
+          g.fillStyle = '#79828f'; g.fillRect(x, y, bw - 1, 1);
+          if (hash(x + 7, row + seed) < 0.35) { g.fillStyle = '#353a46'; g.fillRect(x + 2 + Math.floor(hash(x, row) * (bw - 5)), y + 3, 3, 1); }
+          x += bw;
+        }
+      }
+      g.fillStyle = '#1a1d24'; g.fillRect(0, h - 2, w, 2);                       // zócalo en sombra
+      for (let x = 0; x < w; x += 3) {                                            // nieve amontonada al pie
+        const sh = 2 + Math.floor(hash(x, seed + 9) * 3);
+        g.fillStyle = '#dfe8f2'; g.fillRect(x, h - sh, 3, sh);
+      }
+      if (snowTop) {
+        g.fillStyle = '#eef4f9'; g.fillRect(0, 0, w, 3);
+        for (let x = 0; x < w; x += 2) if (hash(x, seed + 3) < 0.4) { g.fillStyle = '#d8e4f0'; g.fillRect(x, 3, 1, 1 + Math.floor(hash(x, seed) * 3)); }
+      }
+      // musgo helado y grietas
+      for (let i = 0; i < w * h / 60; i++) { g.fillStyle = hash(i, seed + 1) < 0.5 ? '#2f3540' : '#5e6878'; g.fillRect(Math.floor(hash(i, seed + 2) * w), Math.floor(hash(i, seed + 4) * h), 1, 1); }
+      t.tex.needsUpdate = true;
+      return t.tex;
+    }
+    function snowTex(w, h, seed) {
+      const t = canvasTex(w, h), g = t.g;
+      for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
+        const n = hash(x + seed, y);
+        g.fillStyle = n < 0.33 ? '#dfe8f2' : n < 0.66 ? '#e8eff7' : '#d4dfeb';
+        g.fillRect(x, y, 2, 2);
+        if (n > 0.96) { g.fillStyle = '#ffffff'; g.fillRect(x, y, 1, 1); }
+      }
+      t.tex.needsUpdate = true;
+      return t.tex;
+    }
+    const dark = new THREE.MeshBasicMaterial({ color: 0x0a0c12 });
+
+    // Cuerpo: muros laterales, trasero y frontal (el frontal asoma por los huecos de la puerta)
+    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), [
+      phong(stoneTex(D, H, 11)), phong(stoneTex(D, H, 23)), phong(snowTex(W, D, 5)), dark,
+      phong(stoneTex(W, H, 37)), phong(stoneTex(W, H, 41)),
+    ]);
+    body.position.set(c.x, H / 2, cz);
+    group.add(body);
+
+    // Contrafuertes en las esquinas de atrás y en medio de los lados
+    for (const [bx, bz] of [[-W / 2, c.z0 + 4], [W / 2, c.z0 + 4], [-W / 2, cz], [W / 2, cz]]) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(8, H + 4, 8), [
+        phong(stoneTex(8, H + 4, 51)), phong(stoneTex(8, H + 4, 52)), phong(snowTex(8, 8, 9)), dark,
+        phong(stoneTex(8, H + 4, 53)), phong(stoneTex(8, H + 4, 54)),
+      ]);
+      b.position.set(c.x + bx, (H + 4) / 2, bz);
+      group.add(b);
+    }
+
+    // Cornisa nevada
+    const corn = new THREE.Mesh(new THREE.BoxGeometry(W + 6, 5, D + 4), [
+      phong(stoneTex(D + 4, 5, 61, true)), phong(stoneTex(D + 4, 5, 62, true)), phong(snowTex(W + 6, D + 4, 7)), dark,
+      phong(stoneTex(W + 6, 5, 63, true)), phong(stoneTex(W + 6, 5, 64, true)),
+    ]);
+    corn.position.set(c.x, H + 2.5, cz - 1);
+    group.add(corn);
+
+    // Tejado a cuatro aguas (pirámide de 4 caras) cubierto de nieve
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1), phong(snowTex(64, 64, 13), { flatShading: true }));
+    roof.rotation.y = Math.PI / 4;
+    roof.scale.set(W - 2, 20, D - 4);
+    roof.position.set(c.x, H + 5 + 10, cz - 2);
+    group.add(roof);
+    // vigas de piedra que asoman en las aristas del tejado
+    const ridgeMat = phong(stoneTex(4, 32, 71));
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const A = new THREE.Vector3(c.x + sx * (W - 2) / 2, H + 5, cz - 2 + sz * (D - 4) / 2);
+      const B = new THREE.Vector3(c.x, H + 25, cz - 2);
+      const dir = B.clone().sub(A);
+      const r = new THREE.Mesh(new THREE.BoxGeometry(3, dir.length(), 3), ridgeMat);
+      r.position.copy(A).add(B).multiplyScalar(0.5);
+      r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      group.add(r);
+    }
+
+    // Pináculos en las esquinas de delante, con una calavera de piedra encima
+    const skullTex = (() => {
+      const t = canvasTex(8, 8), g = t.g;
+      g.fillStyle = '#d8cdb5'; g.fillRect(1, 0, 6, 6); g.fillRect(2, 6, 4, 2);
+      g.fillStyle = '#1a1210'; g.fillRect(2, 2, 1, 2); g.fillRect(5, 2, 1, 2); g.fillRect(3, 6, 1, 1); g.fillRect(4, 5, 1, 1);
+      t.tex.needsUpdate = true;
+      return t.tex;
+    })();
+    for (const sx of [-1, 1]) {
+      const px = c.x + sx * (W / 2 - 1), pz = c.z1 - 4;
+      const col = new THREE.Mesh(new THREE.BoxGeometry(7, 16, 7), [
+        phong(stoneTex(7, 16, 81, true)), phong(stoneTex(7, 16, 82, true)), phong(snowTex(7, 7, 3)), dark,
+        phong(stoneTex(7, 16, 83, true)), phong(stoneTex(7, 16, 84, true)),
+      ]);
+      col.position.set(px, H + 8, pz);
+      group.add(col);
+      const sk = new THREE.Mesh(new THREE.BoxGeometry(6, 6, 6), phong(skullTex));
+      sk.position.set(px, H + 19, pz);
+      group.add(sk);
+    }
+    return group;
   }
 
   function buildFacade(d, H) {
@@ -595,13 +719,14 @@
     const lie = (1 - ease(Math.min(1, k * 1.25))) * (Math.PI / 2);   // los sprites se levantan un poco antes
     const yaw = (d.yaw !== undefined ? d.yaw : YAW1) * e + userYaw;
     G.Input.yaw = yaw;
-    for (const m of w.stands) { m.rotation.x = -lie; m.rotation.y = yaw; m.position.y = lie > 0.01 ? 0.25 : 0; }
+    for (const m of w.stands) { m.rotation.x = -lie; m.rotation.y = m.userData.fixed ? 0 : yaw; m.position.y = lie > 0.01 ? 0.25 : 0; }
     w.player.mesh.rotation.x = -lie; w.player.mesh.rotation.y = yaw;
     const rise = ease(Math.min(1, k * 1.15));
     const shell = w.indoor ? w.walls.group : w.facade.group;
     shell.scale.y = Math.max(0.02, rise);
     shell.visible = rise > 0.06;
     if (w.facade && w.facade.smoke) w.facade.smoke(t, rise);
+    if (w.crypt) { w.crypt.scale.y = Math.max(0.02, rise); w.crypt.visible = rise > 0.06; }
     w.blobs.visible = k > 0.6;
 
     // Cámara: sigue al jugador con suavizado
