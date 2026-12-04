@@ -432,6 +432,207 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Paladín: el personaje del jugador en 3D. Figura articulada (cadera → piernas, torso → cabeza, brazos,
+  // capa en tres tramos y martillo de guerra en la mano derecha) con texturas pixel art.
+  // Animaciones: reposo (respira, mira a los lados, la capa ondea), caminar y correr (piernas, rodillas,
+  // brazos a contratiempo, balanceo de la cadera, giro del torso, inclinación al correr) y giro suave.
+  // Mira hacia +z; root.rotation.y lo orienta hacia donde camina el jugador.
+  // ---------------------------------------------------------------------------
+  function buildHero() {
+    const px = (g, x, y, w_, h_, c) => { g.fillStyle = c; g.fillRect(x, y, w_, h_); };
+    const texs = {};
+    const tex = (key, tw, th, paint) => {
+      if (texs[key]) return texs[key];
+      const t = canvasTex(tw, th); paint(t.g, tw, th); t.tex.needsUpdate = true;
+      return (texs[key] = t.tex);
+    };
+    const mats = {};
+    const mat = (key, t, o) => mats[key] || (mats[key] = new THREE.MeshPhongMaterial(Object.assign(
+      { map: t, specular: 0x222222, shininess: 12, flatShading: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.2 }, o || {})));
+
+    // --- Texturas ---
+    const steelT = tex('steel', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#9aa3ad'); px(g, 0, 0, 8, 2, '#d3dae2'); px(g, 0, 6, 8, 2, '#6a737e'); px(g, 0, 7, 8, 1, '#3e444e'); px(g, 1, 3, 2, 1, '#c0c8d2'); });
+    const steelDT = tex('steelD', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#6d7580'); px(g, 0, 0, 8, 1, '#9aa3ad'); px(g, 0, 7, 8, 1, '#3a3f48'); });
+    const goldT = tex('gold', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#c9a227'); px(g, 0, 0, 4, 1, '#f0d060'); px(g, 0, 3, 4, 1, '#8a6a18'); });
+    const tealT = tex('teal', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#1fae96'); px(g, 0, 0, 8, 2, '#5fe0c6'); px(g, 0, 5, 8, 1, '#127a6a'); px(g, 0, 6, 8, 2, '#c9a227'); px(g, 0, 7, 8, 1, '#8a6a18'); });
+    const capeT = tex('cape', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#168a78'); for (let x = 1; x < 8; x += 3) px(g, x, 0, 1, 8, '#0f6658'); px(g, 0, 0, 8, 1, '#2bc4a8'); });
+    const capeEndT = tex('capeEnd', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#168a78'); for (let x = 1; x < 8; x += 3) px(g, x, 0, 1, 8, '#0f6658'); px(g, 0, 6, 8, 2, '#c9a227'); });
+    const chestT = tex('chest', 16, 12, (g) => {
+      px(g, 0, 0, 16, 12, '#9aa3ad'); px(g, 0, 0, 16, 2, '#d3dae2'); px(g, 0, 10, 16, 2, '#6a737e');
+      px(g, 0, 0, 1, 12, '#c9a227'); px(g, 15, 0, 1, 12, '#c9a227'); px(g, 0, 11, 16, 1, '#c9a227');
+      px(g, 5, 3, 6, 6, '#2a2e36'); px(g, 6, 2, 4, 8, '#2a2e36');                    // medallón
+      px(g, 7, 3, 2, 6, '#f0d060'); px(g, 6, 5, 4, 2, '#f0d060'); px(g, 7, 5, 2, 2, '#ffffff'); // sol dorado
+      px(g, 2, 4, 2, 1, '#c0c8d2'); px(g, 12, 4, 2, 1, '#c0c8d2');
+    });
+    const beltT = tex('belt', 8, 4, (g) => { px(g, 0, 0, 8, 4, '#3a2416'); px(g, 3, 0, 2, 4, '#f0d060'); px(g, 3, 1, 2, 2, '#8a6a18'); });
+    const faceT = tex('face', 8, 8, (g) => {
+      px(g, 0, 0, 8, 8, '#e8b890'); px(g, 0, 0, 8, 2, '#f0c040');                      // flequillo
+      px(g, 1, 3, 2, 1, '#5a3a20'); px(g, 5, 3, 2, 1, '#5a3a20');                       // cejas
+      px(g, 1, 4, 2, 1, '#ffffff'); px(g, 5, 4, 2, 1, '#ffffff'); px(g, 2, 4, 1, 1, '#2a4a8a'); px(g, 5, 4, 1, 1, '#2a4a8a'); // ojos
+      px(g, 3, 5, 2, 1, '#d09a70'); px(g, 3, 6, 2, 1, '#a0604a'); px(g, 0, 7, 8, 1, '#c8966c');
+    });
+    const skinT = tex('skin', 4, 4, (g) => px(g, 0, 0, 4, 4, '#e8b890'));
+    const hairT = tex('hair', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#f0c040'); for (let x = 0; x < 8; x += 2) px(g, x, 0, 1, 8, '#c8901e'); px(g, 1, 0, 1, 8, '#ffe080'); px(g, 5, 0, 1, 8, '#ffe080'); });
+    const leatherT = tex('leather', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#4a2e1a'); px(g, 0, 0, 4, 1, '#6b4426'); });
+    const hamHeadT = tex('hamHead', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#b8d4dc'); px(g, 0, 0, 8, 2, '#e8f6fa'); px(g, 0, 6, 8, 2, '#7aa0ac'); px(g, 3, 0, 2, 8, '#c9a227'); px(g, 3, 3, 2, 2, '#f0d060'); });
+    const handleT = tex('handle', 4, 8, (g) => { px(g, 0, 0, 4, 8, '#5a3a22'); for (let y = 1; y < 8; y += 3) px(g, 0, y, 4, 1, '#c9a227'); });
+
+    const M = {
+      steel: mat('steel', steelT, { shininess: 30, specular: 0x555555 }), steelD: mat('steelD', steelDT), gold: mat('gold', goldT, { shininess: 40, specular: 0x886622 }),
+      teal: mat('teal', tealT), cape: mat('cape', capeT, { side: THREE.DoubleSide }), capeEnd: mat('capeEnd', capeEndT, { side: THREE.DoubleSide }),
+      chest: mat('chest', chestT, { shininess: 30, specular: 0x555555 }), belt: mat('belt', beltT), face: mat('face', faceT), skin: mat('skin', skinT),
+      hair: mat('hair', hairT), leather: mat('leather', leatherT), hamHead: mat('hamHead', hamHeadT, { shininess: 40, specular: 0x88aabb }), handle: mat('handle', handleT),
+    };
+    const B = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+    const front = (side, f) => [side, side, side, side, f, side];   // material distinto en la cara de delante (+z)
+    const box = (parent, geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); parent.add(me); return me;
+    };
+    const pivot = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+
+    const root = new THREE.Group();
+    const body = pivot(root, 0, 0, 0);           // escala general
+    body.scale.setScalar(0.9);
+    const HIP_Y = 11.2;
+    const hips = pivot(body, 0, HIP_Y, 0);
+    box(hips, B(7, 2.6, 4.2), M.steelD, 0, 0, 0);
+    box(hips, B(7.6, 1.4, 4.6), front(M.leather, M.belt), 0, 1, 0);
+    // faldar: placas y tabardo verde que se balancean
+    const tabard = pivot(hips, 0, -0.4, 2.2);
+    box(tabard, B(3.2, 5.5, 0.5), front(M.teal, M.teal), 0, -2.6, 0);
+    const tassets = [-1, 1].map((s) => { const p = pivot(hips, s * 2.6, -0.5, 0.6); box(p, B(2.4, 3.6, 3.6), M.steel, 0, -1.6, 0, 0, 0, s * 0.12); return p; });
+
+    // Piernas
+    const legs = [-1, 1].map((s) => {
+      const thigh = pivot(hips, s * 1.9, -1, 0);
+      box(thigh, B(2.6, 5, 2.8), M.steel, 0, -2.4, 0);
+      const knee = pivot(thigh, 0, -4.9, 0);
+      box(knee, B(2.2, 1.6, 1.2), M.gold, 0, 0, 1.3);
+      box(knee, B(2.4, 4.6, 2.6), M.steel, 0, -2.3, 0);
+      const foot = pivot(knee, 0, -4.6, 0);
+      box(foot, B(2.8, 1.8, 4.2), M.steelD, 0, -0.5, 0.7);
+      box(foot, B(2.9, 0.6, 1.4), M.gold, 0, 0.3, 2.3);
+      return { thigh, knee, foot };
+    });
+
+    // Torso
+    const torso = pivot(hips, 0, 1.4, 0);
+    box(torso, B(6.4, 2.6, 4), M.steelD, 0, 1, 0);
+    const chest = pivot(torso, 0, 2.2, 0);
+    box(chest, B(8.2, 6, 5), front(M.steel, M.chest), 0, 2.8, 0);
+    box(chest, B(4.6, 1.4, 4.2), M.gold, 0, 6.2, 0);
+    // Capa: tres tramos encadenados que ondean
+    const cape = [];
+    let cp = pivot(chest, 0, 5.6, -2.7);
+    for (let i = 0; i < 3; i++) {
+      box(cp, B(i === 0 ? 8.4 : 8 + i * 0.6, 4.2, 0.4), i === 2 ? M.capeEnd : M.cape, 0, -2.1, 0);
+      cape.push(cp);
+      cp = pivot(cp, 0, -4.2, 0);
+    }
+    // Cabeza con melena rubia
+    const head = pivot(chest, 0, 6.8, 0.2);
+    box(head, B(3.6, 4, 3.6), front(M.skin, M.face), 0, 2, 0);
+    box(head, B(4.2, 1.6, 4.2), M.hair, 0, 4.4, -0.1);
+    box(head, B(4.3, 2.6, 0.9), M.hair, 0, 3.4, -1.9);
+    for (const s of [-1, 1]) box(head, B(0.8, 4.2, 3), M.hair, s * 2.1, 2.6, -0.4);
+    const mane = pivot(head, 0, 3.2, -2);
+    box(mane, B(4.4, 5, 1.2), M.hair, 0, -2.5, -0.2);
+
+    // Brazos con hombreras grandes
+    const arms = [-1, 1].map((s) => {
+      const pauld = pivot(chest, s * 4.9, 5.4, 0);
+      box(pauld, B(4.6, 2.6, 5.4), front(M.teal, M.teal), s * 0.4, 0.8, 0, 0, 0, -s * 0.22);
+      box(pauld, B(4.8, 0.6, 5.6), M.gold, s * 0.6, -0.4, 0, 0, 0, -s * 0.22);
+      const shoulder = pivot(chest, s * 5.1, 4.6, 0);
+      box(shoulder, B(2.5, 4.2, 2.6), M.steel, 0, -2, 0);
+      const elbow = pivot(shoulder, 0, -4, 0);
+      box(elbow, B(2.8, 3.6, 3), M.steelD, 0, -1.7, 0);
+      box(elbow, B(3, 0.7, 3.2), M.gold, 0, -0.1, 0);
+      const hand = pivot(elbow, 0, -3.8, 0);
+      box(hand, B(2.2, 2, 2.4), M.leather, 0, -0.6, 0);
+      return { shoulder, elbow, hand };
+    });
+
+    // Martillo de guerra en la mano derecha (cabeza abajo y algo adelantada, como en reposo)
+    const hammer = pivot(arms[0].hand, 0, -0.8, 0.2);
+    hammer.rotation.set(-0.35, 0, 0);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 17, 6), M.handle);
+    shaft.position.set(0, -3.5, 0);
+    hammer.add(shaft);
+    box(hammer, B(3.2, 3.4, 6.6), M.hamHead, 0, -11.4, 0);
+    box(hammer, B(3.6, 0.8, 1.2), M.gold, 0, -11.4, 3.5);
+    box(hammer, B(3.6, 0.8, 1.2), M.gold, 0, -11.4, -3.5);
+    box(hammer, B(1.2, 1.6, 1.2), M.gold, 0, 5.4, 0);
+
+    // --- Animación ---
+    const st = { phase: 0, amp: 0, run: 0, yaw: 0, init: false };
+    const lerpAng = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
+    function update(player, dt, t, appear) {
+      dt = Math.min(0.05, dt);
+      const running = player.moving && G.Input.running && G.Input.running();
+      st.amp += ((player.moving ? 1 : 0) - st.amp) * Math.min(1, dt * 10);
+      st.run += ((running ? 1 : 0) - st.run) * Math.min(1, dt * 6);
+      st.phase += dt * (player.moving ? (running ? 12.5 : 8.6) : 0);
+      const A = st.amp, K = st.run, p = st.phase;
+      const amp = A * (1 + 0.45 * K);
+
+      // Orientación: hacia donde camina (gira suave por el camino más corto)
+      const [fx, fy] = player.fx !== undefined ? [player.fx, player.fy] : DIRV[player.dir] || [0, 1];
+      const target = Math.atan2(fx, fy);
+      if (!st.init) { st.yaw = target; st.init = true; }
+      st.yaw = lerpAng(st.yaw, target, Math.min(1, dt * 12));
+      root.rotation.y = st.yaw;
+      root.position.set(player.x, 0, player.y);
+      body.scale.set(0.9, 0.9 * appear, 0.9);
+
+      const s = Math.sin(p), c = Math.cos(p);
+      const breathe = Math.sin(t * 2.2) * (1 - A);
+
+      // Cadera: sube y baja dos veces por ciclo, se mece a los lados
+      hips.position.y = HIP_Y - 0.25 * amp + 0.55 * amp * Math.abs(c) + breathe * 0.08;
+      hips.rotation.y = s * 0.12 * amp;
+      hips.rotation.z = c * 0.04 * amp;
+      // Piernas: muslo adelante/atrás, rodilla se dobla al avanzar la pierna, pie se recoge
+      legs.forEach((L, i) => {
+        const ph = i === 0 ? s : -s, pc = i === 0 ? c : -c;
+        L.thigh.rotation.x = -ph * 0.62 * amp - 0.12 * K;
+        L.knee.rotation.x = amp * (0.12 + 0.85 * Math.max(0, pc)) + 0.25 * K * Math.max(0, pc);
+        L.foot.rotation.x = -0.3 * amp * Math.max(0, -pc) + 0.15 * amp * Math.max(0, pc);
+      });
+      tassets.forEach((tp, i) => { tp.rotation.x = -(i === 0 ? s : -s) * 0.35 * amp; });
+      tabard.rotation.x = 0.1 * amp + 0.25 * K + Math.sin(t * 5) * 0.04 * (0.4 + amp);
+
+      // Torso: gira contra la cadera, se inclina al correr, respira en reposo
+      torso.rotation.y = -s * 0.18 * amp;
+      torso.rotation.x = 0.05 * amp + 0.2 * K;
+      chest.position.y = 2.2 + breathe * 0.14;
+      chest.rotation.x = -breathe * 0.02;
+      // Cabeza: compensa el giro y, quieto, mira a los lados de vez en cuando
+      head.rotation.y = s * 0.12 * amp + (1 - A) * Math.sin(t * 0.55) * Math.max(0, Math.sin(t * 0.21)) * 0.6;
+      head.rotation.x = -0.12 * K + (1 - A) * Math.sin(t * 0.8) * 0.03;
+      mane.rotation.x = 0.1 + 0.35 * amp * (0.5 + 0.5 * K) + Math.sin(t * 6 + 1) * 0.05 * amp;
+
+      // Brazos a contratiempo; el derecho lleva el martillo y se mueve menos
+      const [right, left] = arms;
+      left.shoulder.rotation.x = s * 0.55 * amp - 0.1 * K + breathe * 0.03;
+      left.shoulder.rotation.z = 0.12 + 0.05 * amp;
+      left.elbow.rotation.x = -0.25 - 0.35 * amp - 0.7 * K + Math.max(0, s) * -0.3 * amp;
+      right.shoulder.rotation.x = -s * 0.3 * amp * (1 - K) + 0.1 * K + breathe * 0.03;
+      right.shoulder.rotation.z = -0.14 - 0.05 * amp;
+      right.elbow.rotation.x = -0.35 - 0.2 * amp * (1 - K) - 0.15 * K;
+      hammer.rotation.x = -0.35 + 1.5 * K + s * 0.1 * amp;      // al correr lo lleva arrastrado hacia atrás
+      hammer.rotation.z = -0.3 * K + 0.08 * amp * c;            // separado de las piernas al correr
+
+      // Capa: se levanta con la velocidad y ondea en cada tramo
+      const speed = A * (0.6 + 0.8 * K);
+      cape.forEach((cs, i) => {
+        cs.rotation.x = (i === 0 ? 0.08 + 0.55 * speed : 0.12 * speed) + Math.sin(t * (4 + 4 * speed) - i * 1.2) * (0.05 + 0.1 * speed);
+      });
+    }
+    return { root, update };
+  }
+
+  // ---------------------------------------------------------------------------
   // Modelos 3D de los objetos de fuera (o.m3d = { kind, x, z, … }): cajas, conos y cilindros
   // con texturas pixel art pequeñas y filtrado «nearest», sombreado plano. No giran con la cámara.
   // Los árboles se dibujan con instancias (cientos de pinos en pocas llamadas de dibujo).
@@ -1133,6 +1334,12 @@
       p.tex.needsUpdate = true;
       p.mesh.position.set(player.x, 0, player.y);
       p.blob.position.set(player.x, 0.35, player.y);
+      // En 3D el personaje es un paladín articulado; el sprite solo se ve mientras el mundo se levanta
+      if (!w.hero) { w.hero = buildHero(); scene.add(w.hero.root); }
+      const heroOn = lie < 0.35;
+      p.mesh.visible = !heroOn;
+      w.hero.root.visible = heroOn;
+      if (heroOn) w.hero.update(player, dt, t, ease(Math.min(1, (0.35 - lie) / 0.35)));
     }
 
     // Sprites animados (faroles, hoguera, muñeco de nieve)
@@ -1205,5 +1412,6 @@
     render, hide,
     progress: () => k,
     isActive: () => active,
+    _buildHero: () => buildHero(),   // (pruebas)
   };
 })();
