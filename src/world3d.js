@@ -351,13 +351,55 @@
       }
       g.fillStyle = '#1e1b19'; g.fillRect(0, h - 3, len, 3);
     }
+    // Paredes laterales de madera (la taberna): paneles verticales, viga arriba, zócalo y moldura
+    function planks(g, len, h) {
+      g.fillStyle = '#4a2c1c'; g.fillRect(0, 0, len, h);
+      for (let x = 0; x < len; x += 16) { g.fillStyle = '#3a2216'; g.fillRect(x, 4, 1, h - 4); g.fillStyle = '#5a3826'; g.fillRect(x + 1, 4, 1, h - 4); }
+      for (let i = 0; i < len * h / 50; i++) { g.fillStyle = '#3f2516'; g.fillRect(Math.floor(hash(i, 1) * len), Math.floor(hash(i, 2) * h), 3, 1); }
+      g.fillStyle = '#2b1a10'; g.fillRect(0, 0, len, 5);
+      g.fillStyle = '#3a2416'; g.fillRect(0, 4, len, 1);
+      const rail = Math.round(h * 0.62);
+      g.fillStyle = '#5a3826'; g.fillRect(0, rail, len, 1); g.fillStyle = '#3a2216'; g.fillRect(0, rail + 1, len, 2);
+      g.fillStyle = '#24150c'; g.fillRect(0, h - 4, len, 4);
+    }
+    const sides = d.sideStyle === 'wood' ? planks : stones;
     const SZ0 = 2 * T, SZ1 = H - T, SL = SZ1 - SZ0;  // las laterales van de la pared del fondo al murete
     const left = canvasTex(SL, HW), right = canvasTex(SL, HW);
-    stones(right.g, SL, HW, 11); right.tex.needsUpdate = true;
+    const rcol = (z) => z - SZ0;                     // pared derecha: la textura va de norte a sur
+    function paintRight(open, t = 0) {
+      const g = right.g;
+      sides(g, SL, HW, 11);
+      if (d.rightDoor) {
+        const c0 = rcol(d.rightDoor.y0), c1 = rcol(d.rightDoor.y1), top = HW - 32;
+        g.fillStyle = '#1a0f0a'; g.fillRect(c0 - 3, top - 3, c1 - c0 + 6, HW - top + 3);
+        g.fillStyle = '#77706a'; g.fillRect(c0 - 3, top - 3, c1 - c0 + 6, 3);
+        g.fillStyle = '#77706a'; g.fillRect(c0 - 3, top, 2, HW - top); g.fillRect(c1 + 1, top, 2, HW - top);
+        if (open > 0.05) {
+          // fuera: la noche azul, nieve en el suelo y copos que caen
+          g.fillStyle = '#16243f'; g.fillRect(c0, top, c1 - c0, HW - top);
+          g.fillStyle = '#c9d6e4'; g.fillRect(c0, HW - 7, c1 - c0, 7);
+          g.fillStyle = '#eef4ff';
+          for (let k = 0; k < 10; k++) g.fillRect(c0 + 2 + ((k * 7) % (c1 - c0 - 4)), top + 2 + ((k * 11 + t * 18) % (HW - top - 10)), 1, 1);
+          const leaf = Math.round((1 - open) * (c1 - c0));
+          g.fillStyle = '#4e2f19'; g.fillRect(c1 - leaf, top, leaf, HW - top);
+        } else {
+          g.fillStyle = '#6b4426'; g.fillRect(c0, top, c1 - c0, HW - top);
+          for (let x = c0 + 3; x < c1; x += 4) { g.fillStyle = '#4e2f19'; g.fillRect(x, top, 1, HW - top); }
+          g.fillStyle = '#2a2a2a'; g.fillRect(c0, top + 5, c1 - c0, 1); g.fillRect(c0, HW - 7, c1 - c0, 1);
+          // copo de nieve pintado y pomo
+          const sx = Math.round((c0 + c1) / 2), sy = top + 12;
+          g.fillStyle = '#dfe9f2'; g.fillRect(sx - 3, sy, 7, 1); g.fillRect(sx, sy - 3, 1, 7);
+          g.fillRect(sx - 2, sy - 2, 1, 1); g.fillRect(sx + 2, sy + 2, 1, 1); g.fillRect(sx + 2, sy - 2, 1, 1); g.fillRect(sx - 2, sy + 2, 1, 1);
+          g.fillStyle = '#c9a227'; g.fillRect(c0 + 3, top + 17, 2, 2);
+        }
+      }
+      right.tex.needsUpdate = true;
+    }
+    paintRight(0);
     const lcol = (z) => SZ1 - z;                     // pared izquierda: la textura va de sur a norte
     function paintLeft(open) {
       const g = left.g;
-      stones(g, SL, HW, 3);
+      sides(g, SL, HW, 3);
       if (d.leftDoor) {
         const c0 = lcol(d.leftDoor.y1), c1 = lcol(d.leftDoor.y0), top = HW - 32;
         g.fillStyle = '#1a0f0a'; g.fillRect(c0 - 3, top - 3, c1 - c0 + 6, HW - top + 3);
@@ -400,7 +442,7 @@
       m.depthWrite = !m.transparent;
     }
 
-    let doorOpen = 0, drawn = 0;
+    let doorOpen = 0, drawn = 0, rOpen = 0, rDrawn = 0, rLast = 0;
     function update(t, player, dt, cam, ground) {
       // Mapa compuesto: estático + capas «under» (puertas que se abren al acercarse, antorchas)
       cg.drawImage(room.staticCanvas, 0, 0);
@@ -423,6 +465,14 @@
         doorOpen = Math.max(0, Math.min(1, doorOpen + (near ? 1 : -1) * dt * 6));
         const o = Math.round(doorOpen * 4) / 4;
         if (o !== drawn) { drawn = o; paintLeft(o); }
+      }
+      // Puerta de la pared derecha (la taberna: hacia las afueras); abierta, la nieve sigue cayendo
+      if (d.rightDoor) {
+        const cy = (d.rightDoor.y0 + d.rightDoor.y1) / 2;
+        const near = Math.abs(player.y - cy) < 22 && player.x > W - T - 28;
+        rOpen = Math.max(0, Math.min(1, rOpen + (near ? 1 : -1) * dt * 6));
+        const o = Math.round(rOpen * 4) / 4;
+        if (o !== rDrawn || (o > 0 && t - rLast > 0.08)) { rDrawn = o; rLast = t; paintRight(o, t); }
       }
       fade(backMesh, cam.z < 2 * T);
       fade(leftMesh, cam.x < T);
@@ -671,6 +721,24 @@
       red: () => tex('red', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#b8322a'); px(g, 0, 0, 4, 1, '#d8483a'); }),
       orange: () => tex('orange', 4, 4, (g) => px(g, 0, 0, 4, 4, '#e8923f')),
       sign: () => tex('sign', 16, 6, (g) => { px(g, 0, 0, 16, 6, '#8b5a32'); px(g, 0, 0, 16, 1, '#a8703f'); px(g, 2, 3, 10, 1, '#4e2f19'); px(g, 14, 1, 1, 1, '#c9a227'); px(g, 14, 4, 1, 1, '#c9a227'); }),
+      // Taberna: madera oscura y clara, paneles, barriles, cajas, piedra de la chimenea…
+      woodDark: () => tex('woodDark', 8, 8, (g) => { noise(g, 8, 8, ['#4e2f19', '#553420', '#472a16'], 13); px(g, 0, 0, 8, 1, '#6b4426'); }),
+      woodTop: () => tex('woodTop', 16, 8, (g) => { noise(g, 16, 8, ['#8b5a32', '#93603a', '#83542e'], 17); px(g, 0, 3, 16, 1, '#6b4426'); px(g, 0, 7, 16, 1, '#6b4426'); px(g, 4, 1, 4, 1, '#a8703f'); }),
+      barPanel: () => tex('barPanel', 16, 12, (g) => { px(g, 0, 0, 16, 12, '#4e2f19'); px(g, 2, 2, 12, 8, '#3e2615'); px(g, 3, 3, 10, 6, '#5a361e'); px(g, 3, 3, 10, 1, '#6b4426'); }),
+      cabFront: () => tex('cabFront', 16, 8, (g) => { px(g, 0, 0, 16, 8, '#3e2615'); px(g, 1, 1, 6, 6, '#4e2f19'); px(g, 9, 1, 6, 6, '#4e2f19'); px(g, 7, 3, 1, 2, '#c9a227'); px(g, 8, 3, 1, 2, '#c9a227'); }),
+      barrelSide: () => tex('barrelSide', 16, 12, (g) => { noise(g, 16, 12, ['#6b4426', '#734a2a'], 19); for (let x = 1; x < 16; x += 3) px(g, x, 0, 1, 12, '#5a361e'); }),
+      barrelLid: () => tex('barrelLid', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#8a5a33'); for (let y = 1; y < 8; y += 3) px(g, 0, y, 8, 1, '#6b4426'); px(g, 3, 3, 2, 2, '#4e2f19'); }),
+      crate: () => tex('crate', 12, 12, (g) => { px(g, 0, 0, 12, 12, '#7a5530'); px(g, 0, 0, 12, 2, '#9a6d3e'); px(g, 0, 10, 12, 2, '#9a6d3e'); px(g, 0, 0, 2, 12, '#9a6d3e'); px(g, 10, 0, 2, 12, '#9a6d3e'); for (let i = 0; i < 9; i++) px(g, 2 + i, 2 + i, 1, 1, '#4a3018'); }),
+      fstone: () => tex('fstone', 16, 16, (g) => { px(g, 0, 0, 16, 16, '#2e2a27'); for (let r = 0; r < 4; r++) for (let x = -(r % 2) * 3; x < 16; x += 6) { px(g, x, r * 4, 5, 3, ['#4a4542', '#5f5955', '#56504c'][Math.floor(hash(x, r + 2) * 3)]); px(g, x, r * 4, 5, 1, '#6a645f'); } }),
+      hearth: () => tex('hearth', 8, 8, (g) => { noise(g, 8, 8, ['#6d665f', '#625b55', '#4f4944'], 23); px(g, 0, 0, 8, 1, '#8d867f'); }),
+      tableTop: () => tex('tableTop', 16, 16, (g) => { noise(g, 16, 16, ['#7a4c2a', '#83532e', '#724626'], 29); for (let y = 2; y < 16; y += 5) px(g, 0, y, 16, 1, '#6a4024'); px(g, 3, 6, 5, 1, '#8a5a33'); }),
+      longTop: () => tex('longTop', 32, 8, (g) => { noise(g, 32, 8, ['#7a4c2a', '#83532e', '#724626'], 31); px(g, 0, 4, 32, 1, '#6a4024'); for (let x = 7; x < 32; x += 11) px(g, x, 0, 1, 8, '#6a4024'); }),
+      pot: () => tex('pot', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#8a4b2e'); px(g, 0, 0, 8, 2, '#a65d39'); px(g, 0, 6, 8, 2, '#6a3a22'); }),
+      dirt: () => tex('dirt', 4, 4, (g) => noise(g, 4, 4, ['#3a2416', '#2a1a10'], 37)),
+      chalk: () => tex('chalk', 28, 22, (g) => {
+        px(g, 0, 0, 28, 22, '#6b4426'); px(g, 2, 2, 24, 18, '#1f3a2c'); px(g, 2, 2, 24, 1, '#2c4e3c');
+        [['#f0d060', 18], ['#cfd6d8', 15], ['#d89a5a', 12], ['#cfd6d8', 10], ['#cfd6d8', 13]].forEach(([col, len], i) => { px(g, 4, 5 + i * 3, 1, 1, col); px(g, 7, 5 + i * 3, len - 4, 1, '#d8e0dc'); });
+      }),
       // Mazmorra: piedra oscura violácea, fuste de columna, páginas del libro, hueso
       dstone: () => tex('dstone', 16, 16, (g) => {
         px(g, 0, 0, 16, 16, '#1e1b20');
@@ -716,6 +784,10 @@
       paper: () => mat('paper', T.paper(), { emissiveIntensity: 0.3 }),
       bone: () => mat('bone', T.bone(), { emissiveIntensity: 0.25 }),
       skull: () => mat('skull', T.skull(), { emissiveIntensity: 0.25 }),
+      woodDark: () => mat('woodDark', T.woodDark()),
+      woodTop: () => mat('woodTop', T.woodTop(), { emissiveIntensity: 0.2 }),
+      hearth: () => mat('hearth', T.hearth()),
+      dirt: () => mat('dirt', T.dirt()),
     };
     // caja con la cara de arriba nevada (o con otro material arriba)
     const topped = (side, top) => [side, side, top, side, side, side];
@@ -961,7 +1033,161 @@
         add(B(3, 2, 3), M.iron(), x, y + 6.6, z + 3.2, 0, 0.3);
         flames(x, y + 7, z + 3.6, 12, 16, FIRE, x * 0.1, 0.9);
       },
+
+      // ---- Taberna ----
+      // Jarra de cerveza con espuma (pie en y)
+      mug(m) { mugAt(m.x, m.y || 0, m.z); },
+      // Barra: mostrador con paneles al frente, encimera más ancha y jarras encima
+      bar(m) {
+        const { x0, x1, z0, z1, h = 14 } = m;
+        const w_ = x1 - x0, d_ = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        const panel = mat('barPanel', T.barPanel(), { emissiveIntensity: 0.2 });
+        add(B(w_, h - 2, d_), [panel, panel, M.woodDark(), M.woodDark(), panel, panel], cx, (h - 2) / 2, cz);
+        add(B(w_ + 2, 2, d_ + 2.5), topped(M.woodTop(), M.woodTop()), cx, h - 1, cz + 0.4);
+        add(B(w_ + 2.4, 1, 1.2), M.woodDark(), cx, h - 2.4, z1 + 1.6);
+        for (const mx of m.mugs || []) mugAt(mx, h, cz + 1.5);
+      },
+      // Armario bajo con licores (pegado a la pared del fondo) y botellas encima
+      cabinet(m) {
+        const { x0, x1, z0, z1, h = 9 } = m;
+        const w_ = x1 - x0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        const front = mat('cabFront', T.cabFront());
+        add(B(w_, h, z1 - z0), [M.woodDark(), M.woodDark(), M.woodTop(), M.woodDark(), front, M.woodDark()], cx, h / 2, cz);
+        for (const [bx, col, bh] of m.bottles || []) bottleAt(bx, h, cz + hash(bx, 3) * 2 - 1, col, bh);
+      },
+      barrel(m) {
+        const { x, z } = m;
+        const side = mat('barrelSide', T.barrelSide()), lid = mat('barrelLid', T.barrelLid());
+        add(C(5.6, 5.6, 12, 12), [side, lid, lid], x, 6, z);
+        add(C(6.1, 6.1, 1.2, 12), M.iron(), x, 2.6, z);
+        add(C(6.1, 6.1, 1.2, 12), M.iron(), x, 9.4, z);
+        add(C(1, 1, 1.6, 6), M.woodDark(), x, 5, z + 5.8, 0, Math.PI / 2);   // grifo
+      },
+      crate(m) {
+        const { x, z } = m;
+        add(B(12, 11, 12), mat('crate', T.crate()), x, 5.5, z, m.ry || 0);
+      },
+      // Chimenea de piedra con repisa, fuego y velas
+      fireplace(m) {
+        const { x0, x1, z, h = 46 } = m;
+        const w_ = x1 - x0, cx = (x0 + x1) / 2;
+        const st = mat('fstone', T.fstone(), { emissiveIntensity: 0.18 });
+        add(B(w_ + 4, 3, 16), topped(M.hearth(), M.hearth()), cx, 1.5, z + 7);                 // hogar
+        for (const s of [-1, 1]) add(B(12, 24, 12), st, cx + s * (w_ / 2 - 6), 12, z + 6);     // jambas
+        add(B(w_, 8, 12), st, cx, 25, z + 6);                                                   // dintel
+        add(B(w_ - 24, 22, 4), M.dark(), cx, 11, z + 1.5);                                      // fondo del hogar
+        add(B(w_ + 6, 2.5, 14), topped(M.woodDark(), M.woodTop()), cx, 30, z + 7);              // repisa
+        add(B(w_ - 14, h - 31, 9), st, cx, 31 + (h - 31) / 2, z + 4.5);                         // campana
+        for (const s of [-1, 1]) add(B(13, 2.5, 2.5), M.bark(), cx + s * 4, 4.2, z + 8, s * 0.3);  // troncos
+        flames(cx - 6, 3, z + 7, 16, 18, FIRE, 1);
+        flames(cx + 6, 3, z + 7, 16, 18, FIRE, 3);
+        flames(cx, 3, z + 7.5, 20, 24, FIRE, 5);
+        for (const s of [-1, 1]) candleAt(cx + s * (w_ / 2 - 3), 31.2, z + 8, s);
+      },
+      // Silla: el respaldo queda al lado contrario de donde mira quien se sienta
+      chair(m) {
+        const { x, z, facing } = m;
+        const ry = { down: 0, up: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 }[facing] || 0;
+        const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; group.add(g);
+        const put = (geo, mm, a, b, c) => { const me = new THREE.Mesh(geo, mm); me.position.set(a, b, c); g.add(me); };
+        for (const [lx, lz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) put(B(1.2, 6, 1.2), M.woodDark(), lx, 3, lz);
+        put(B(8, 1.4, 8), topped(M.wood(), M.woodTop()), 0, 6.5, 0);
+        for (const lx of [-3, 3]) put(B(1.2, 9, 1.2), M.woodDark(), lx, 11.5, -3.4);
+        put(B(8, 2, 1.2), M.wood(), 0, 15, -3.4);
+        put(B(8, 1.2, 1), M.wood(), 0, 11, -3.4);
+      },
+      stool(m) {
+        const { x, z } = m;
+        for (let k = 0; k < 3; k++) { const a = k * 2.09; add(B(1, 8, 1), M.woodDark(), x + Math.cos(a) * 2.2, 4, z + Math.sin(a) * 2.2, -a, 0, 0.1); }
+        add(C(3.6, 3.4, 1.6, 10), [M.wood(), M.woodTop(), M.woodDark()], x, 8.6, z);
+      },
+      // Mesa redonda con vela y jarras
+      roundTable(m) {
+        const { x, z } = m;
+        add(C(5, 6, 1.2, 10), M.woodDark(), x, 0.6, z);
+        add(C(1.6, 1.8, 12, 8), M.woodDark(), x, 6.6, z);
+        add(C(12.5, 12.5, 2, 18), [M.woodDark(), mat('tableTop', T.tableTop()), M.woodDark()], x, 13.5, z);
+        candleAt(x, 14.5, z, m.seed || 0);
+        if (m.mugs && m.mugs[0]) mugAt(x - 6, 14.5, z - 3);
+        if (m.mugs && m.mugs[1]) mugAt(x + 5, 14.5, z + 3);
+      },
+      longTable(m) {
+        const { x0, x1, z } = m;
+        const w_ = x1 - x0, cx = (x0 + x1) / 2;
+        for (const s of [-1, 1]) { add(B(2, 12, 10), M.woodDark(), cx + s * (w_ / 2 - 5), 6, z); }
+        add(B(w_ - 12, 1.6, 2), M.woodDark(), cx, 4, z);
+        add(B(w_, 2, 14), [M.woodDark(), M.woodDark(), mat('longTop', T.longTop()), M.woodDark(), M.woodDark(), M.woodDark()], cx, 13, z);
+        (m.items || []).forEach(([ix, kind], i) => (kind === 'candle' ? candleAt(ix, 14, z + (i % 2 ? 2 : -2), i) : mugAt(ix, 14, z + (i % 2 ? 3 : -3))));
+      },
+      bench(m) {
+        const { x0, x1, z } = m;
+        const w_ = x1 - x0, cx = (x0 + x1) / 2;
+        for (const s of [-1, 1]) add(B(1.6, 6, 4), M.woodDark(), cx + s * (w_ / 2 - 3), 3, z);
+        add(B(w_, 1.6, 5), topped(M.wood(), M.woodTop()), cx, 6.6, z);
+      },
+      // Planta en maceta: hojas en bolas facetadas
+      plant(m) {
+        const { x, z } = m;
+        const pot = mat('pot', T.pot());
+        add(C(4, 3, 7, 8), [pot, M.dirt(), pot], x, 3.5, z);
+        add(C(4.4, 4.4, 1.2, 8), pot, x, 7, z);
+        const leaf = (key, col) => mat(key, tex(key, 4, 4, (g) => { px(g, 0, 0, 4, 4, col[0]); px(g, 0, 0, 2, 2, col[1]); px(g, 3, 2, 1, 1, col[2]); }));
+        const L1 = leaf('leafA', ['#2c5428', '#3f7a3a', '#5ea04c']), L2 = leaf('leafB', ['#3f7a3a', '#5ea04c', '#2c5428']);
+        add(new THREE.IcosahedronGeometry(5, 0), L1, x, 12, z);
+        add(new THREE.IcosahedronGeometry(3.6, 0), L2, x - 2.5, 15, z + 1.5);
+        add(new THREE.IcosahedronGeometry(3.4, 0), L2, x + 3, 14, z - 1);
+        add(new THREE.IcosahedronGeometry(2.6, 0), L1, x + 0.5, 17.5, z);
+      },
+      // Lámpara colgante (cadena desde arriba, pantalla de hierro y luz)
+      hangLamp(m) {
+        const { x, z, y = 34 } = m;
+        add(B(0.5, 20, 0.5), M.dark(), x, y + 12, z);
+        add(new THREE.ConeGeometry(5, 3.5, 8, 1, true), M.iron(), x, y + 1, z);
+        const bulb = new THREE.MeshBasicMaterial({ color: 0xffe2a0 });
+        add(new THREE.IcosahedronGeometry(1.8, 0), bulb, x, y - 0.6, z);
+      },
+      // Farol de pared (en una pared lateral): side -1 = izquierda, 1 = derecha
+      wallLamp(m) {
+        const { x, z, side, y = 27 } = m;
+        const ox = -side;                                // hacia dentro de la sala
+        add(B(5, 1, 1.2), M.iron(), x + ox * 2.5, y + 4, z);
+        const glassMat = new THREE.MeshPhongMaterial({ map: T.glass(), specular: 0, shininess: 0, flatShading: true, emissive: 0xffffff, emissiveMap: T.glass(), emissiveIntensity: 0.95 });
+        (w.flick = w.flick || []).push({ mat: glassMat, base: 0.95, seed: z * 0.1 });
+        add(B(4, 6, 4), glassMat, x + ox * 5, y, z);
+        add(B(5, 1.2, 5), M.iron(), x + ox * 5, y + 3.6, z);
+        add(B(5, 1, 5), M.iron(), x + ox * 5, y - 3.4, z);
+      },
+      // Pizarra de pie con la clasificación y el trofeo dorado
+      board(m) {
+        const { x, z } = m;
+        for (const s of [-1, 1]) add(B(1.6, 26, 1.6), M.woodDark(), x + s * 11, 12, z, 0, -0.12);
+        add(B(1.6, 24, 1.6), M.woodDark(), x, 11, z - 4, 0, 0.3);
+        const bm = mat('chalk', T.chalk(), { emissiveIntensity: 0.3 });
+        add(B(28, 22, 1.4), [M.wood(), M.wood(), M.woodTop(), M.wood(), bm, M.wood()], x, 21, z + 0.8, 0, -0.12);
+        const gold = mat('trophy', tex('trophy', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#c9a227'); px(g, 0, 0, 4, 1, '#f0d060'); px(g, 1, 1, 1, 2, '#fff3b0'); }), { emissiveIntensity: 0.45, shininess: 40, specular: 0x886622 });
+        add(B(5, 1.2, 3), gold, x, 33.2, z - 0.4);
+        add(C(0.7, 0.9, 2, 6), gold, x, 34.8, z - 0.4);
+        add(C(2.6, 1.4, 3.6, 8), gold, x, 37.4, z - 0.4);
+        for (const s of [-1, 1]) add(B(1, 2, 1), gold, x + s * 3, 37.6, z - 0.4);
+      },
     };
+    function mugAt(x, y, z) {
+      const body = mat('mugBody', tex('mugBody', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#c9b48a'); px(g, 0, 0, 4, 1, '#e0cfa8'); px(g, 0, 3, 4, 1, '#8a7650'); }));
+      const foam = mat('foam', tex('foam', 4, 4, (g) => px(g, 0, 0, 4, 4, '#f4ecd8')), { emissiveIntensity: 0.35 });
+      add(C(1.4, 1.3, 2.8, 8), [body, foam, body], x, y + 1.4, z);
+      add(B(0.6, 1.6, 1), body, x + 1.7, y + 1.5, z);
+    }
+    function bottleAt(x, y, z, col, bh = 6) {
+      const key = 'bottle' + col[0];
+      const gm = mat(key, tex(key, 4, 4, (g) => { px(g, 0, 0, 4, 4, col[0]); px(g, 0, 0, 1, 4, col[1]); }), { emissiveIntensity: 0.4, shininess: 60, specular: 0x666666 });
+      add(C(1, 1, bh - 2, 6), gm, x, y + (bh - 2) / 2, z);
+      add(C(0.4, 0.6, 2, 6), gm, x, y + bh - 1, z);
+    }
+    function candleAt(x, y, z, seed) {
+      add(C(1.6, 1.6, 0.5, 8), M.iron(), x, y + 0.25, z);
+      add(C(0.8, 0.8, 3.4, 6), mat('wax', tex('wax', 2, 2, (g) => px(g, 0, 0, 2, 2, '#efe6cf')), { emissiveIntensity: 0.35 }), x, y + 2.2, z);
+      flames(x, y + 3.9, z, 6, 8, FIRE, seed, 0.7);
+    }
 
     // --- Árboles con instancias ---
     const trees = objs.filter((o) => o.m3d.kind === 'tree').map((o) => o.m3d);

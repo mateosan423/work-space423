@@ -135,6 +135,7 @@
     room.objects.push({
       sortY: cy,
       bb: [cx - 7, cy - 18, cx + 7, cy + 2], // recuadro del sprite (vista 3D)
+      m3d: { kind: 'plant', x: cx, z: cy - 2, blob: 6 },
       draw(g) {
         ell(g, cx, cy, 5, 1, SH);
         ell(g, cx, cy - 12, 6, 5, OL);

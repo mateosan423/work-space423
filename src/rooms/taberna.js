@@ -147,16 +147,6 @@
     rect(g, T, 2 * T, 2, WH - 3 * T, 'rgba(0,0,0,0.3)');
     rect(g, WW - T - 2, 2 * T, 2, WH - 3 * T, 'rgba(0,0,0,0.3)');
 
-    // Faroles de las paredes laterales
-    for (const ly of [8 * T, 15 * T]) {
-      for (const left of [true, false]) {
-        const lx = left ? T + 1 : WW - T - 6;
-        rect(g, left ? T - 2 : WW - T, ly - 8, 3, 1, C.iron);
-        rect(g, lx, ly - 9, 5, 8, OL);
-        rect(g, lx + 1, ly - 8, 3, 6, C.glass);
-        rect(g, lx + 2, ly - 7, 1, 3, '#fff3b0');
-      }
-    }
     return c;
   }
 
@@ -205,7 +195,7 @@
       room.solid(x0, y0, w, T);
       const mugs = [4.3, 7.0, 9.6, 10.4].map((m) => Math.round(m * T));
       room.objects.push({
-        sortY: y0 + T + 1,
+        sortY: y0 + T + 1, m3d: { kind: 'bar', x0, x1, z0: y0, z1: y0 + T, mugs, x: (x0 + x1) / 2, z: y0 + 8, blob: 0 },
         draw(g) {
           rect(g, x0, y0 + T + 1, w, 2, SH);
           rect(g, x0 - 1, y0 - 4, w + 1, T + 5, OL);
@@ -223,7 +213,7 @@
       const vx = 11 * T, vy0 = 2 * T, vy1 = 5 * T;
       room.solid(vx, vy0, T, vy1 - vy0);
       room.objects.push({
-        sortY: vy1,
+        sortY: vy1, m3d: { kind: 'bar', x0: vx, x1: vx + T, z0: vy0, z1: vy1, x: vx + 8, z: vy1 - 8, blob: 0 },
         draw(g) {
           rect(g, vx - 1, vy0 - 3, T + 1, vy1 - vy0 + 3, OL);
           rect(g, vx, vy0 - 3, T, vy1 - vy0 + 3, C.woodTop);
@@ -243,7 +233,7 @@
       const tops = [];
       for (let x = x0 + 4; x < x1 - 4; x += 5 + Math.floor(r() * 6)) tops.push([x, pick(r, BOTTLES), 5 + Math.floor(r() * 3)]);
       room.objects.push({
-        sortY: y0 + 8,
+        sortY: y0 + 8, m3d: { kind: 'cabinet', x0, x1, z0: y0 - 1, z1: y0 + 7, bottles: tops, x: (x0 + x1) / 2, z: y0 + 3, blob: 0 },
         draw(g) {
           rect(g, x0 - 1, y0 - 4, w + 2, 12, OL);
           rect(g, x0, y0 - 3, w, 3, C.wood);
@@ -266,7 +256,7 @@
       cx = Math.round(cx); cy = Math.round(cy);
       room.solid(cx - 6, cy - 4, 12, 5);
       room.objects.push({
-        sortY: cy + 1,
+        sortY: cy + 1, m3d: { kind: 'barrel', x: cx, z: cy - 2, blob: 7 },
         draw(g) {
           ell(g, cx, cy, 6, 1, SH);
           rect(g, cx - 6, cy - 12, 12, 12, OL);
@@ -291,7 +281,7 @@
       cx = Math.round(cx); cy = Math.round(cy);
       room.solid(cx - 6, cy - 4, 12, 5);
       room.objects.push({
-        sortY: cy + 1,
+        sortY: cy + 1, m3d: { kind: 'crate', x: cx, z: cy - 3, ry: (cx % 7) * 0.08, blob: 8 },
         draw(g) {
           rect(g, cx - 6, cy, 13, 1, SH);
           rect(g, cx - 6, cy - 11, 12, 11, OL);
@@ -320,7 +310,7 @@
       room.solid(x0, y, x1 - x0, 9);
       const ox0 = x0 + 11, ox1 = x1 - 11, oy0 = y - 12, oy1 = y + 5;
       room.objects.push({
-        sortY: y + 10,
+        sortY: y + 10, m3d: { kind: 'fireplace', x0, x1, z: y, x: cx, z0: y, blob: 0 },
         draw(g, t) {
           rect(g, x0 + 1, 0, x1 - x0 - 2, y + 6, OL);
           rect(g, x0 + 2, 0, x1 - x0 - 4, y + 6, C.mortar);
@@ -363,7 +353,7 @@
       room.solid(cx - 4, cy - 3, 8, 3);
       room.seat(id, cx, cy - 1, facing);
       room.objects.push({
-        sortY: cy,
+        sortY: cy, m3d: { kind: 'chair', x: cx, z: cy - 1, facing, blob: 5 },
         draw(g) {
           rect(g, cx - 4, cy, 9, 1, SH);
           if (facing === 'down') {
@@ -395,7 +385,7 @@
       room.solid(cx - 3, cy - 2, 6, 2);
       room.seat(id, cx, cy - 1, 'up');
       room.objects.push({
-        sortY: cy,
+        sortY: cy, m3d: { kind: 'stool', x: cx, z: cy - 1, blob: 4 },
         draw(g) {
           rect(g, cx - 3, cy, 7, 1, SH);
           rect(g, cx - 3, cy - 5, 1, 5, C.woodDeep); rect(g, cx + 2, cy - 5, 1, 5, C.woodDeep);
@@ -412,7 +402,7 @@
       const hasMug = [r() < 0.7, r() < 0.5];
       const seedC = r() * 10;
       room.objects.push({
-        sortY: cy + 1,
+        sortY: cy + 1, m3d: { kind: 'roundTable', x: cx, z: cy - 4, mugs: hasMug, seed: seedC, blob: 13 },
         draw(g, t) {
           ell(g, cx, cy, 10, 2, SH);
           rect(g, cx - 4, cy - 1, 9, 1, C.woodDeep);
@@ -440,7 +430,7 @@
       const items = [];
       for (let x = x0 + 9; x < x1 - 7; x += 13 + Math.floor(r() * 10)) items.push([x, r() * 6]);
       room.objects.push({
-        sortY: y0 + T - 3,
+        sortY: y0 + T - 3, m3d: { kind: 'longTable', x0, x1, z: y0 + 4, items: items.map(([ix], i) => [ix, i % 3 === 1 ? 'candle' : 'mug']), x: (x0 + x1) / 2, blob: 0 },
         draw(g, t) {
           rect(g, x0 + 1, y0 + T - 3, w, 2, SH);
           rect(g, x0 + 3, y0 + 6, 2, 7, C.woodDeep); rect(g, x1 - 5, y0 + 6, 2, 7, C.woodDeep);
@@ -457,7 +447,7 @@
       function bench(by, prefix, facing) {
         room.solid(x0 + 3, by - 3, w - 6, 3);
         room.objects.push({
-          sortY: by + 1,
+          sortY: by + 1, m3d: { kind: 'bench', x0: x0 + 3, x1: x1 - 3, z: by - 2, x: (x0 + x1) / 2, blob: 0 },
           draw(g) {
             rect(g, x0 + 4, by, w - 7, 1, SH);
             rect(g, x0 + 5, by - 2, 1, 2, C.woodDeep); rect(g, x1 - 6, by - 2, 1, 2, C.woodDeep);
@@ -504,6 +494,21 @@
       room.light(T + 3, ly - 5, 75, 0.6, [255, 180, 90]);
       room.light(WW - T - 4, ly - 5, 75, 0.6, [255, 180, 90]);
     }
+    // Faroles de las paredes laterales (en 3D son modelos: aquí solo se pintan en la vista 2D)
+    room.under.push({
+      draw(g) {
+        if (G.World3D && G.World3D.isActive()) return;
+        for (const ly of [8 * T, 15 * T]) {
+          for (const left of [true, false]) {
+            const lx = left ? T + 1 : WW - T - 6;
+            rect(g, left ? T - 2 : WW - T, ly - 8, 3, 1, C.iron);
+            rect(g, lx, ly - 9, 5, 8, OL);
+            rect(g, lx + 1, ly - 8, 3, 6, C.glass);
+            rect(g, lx + 2, ly - 7, 1, 3, '#fff3b0');
+          }
+        }
+      },
+    });
     room.light(28 * T, 2.6 * T, 60, 0.3, [120, 150, 255], false);
     room.light(13.6 * T, 2.6 * T, 50, 0.25, [120, 150, 255], false);
 
@@ -512,7 +517,7 @@
       const bx = Math.round(18.6 * T), by = Math.round(18.4 * T); // pies del caballete
       room.solid(bx - 13, by - 3, 26, 3);
       room.objects.push({
-        sortY: by,
+        sortY: by, m3d: { kind: 'board', x: bx, z: by - 3, blob: 12 },
         draw(g, t) {
           ell(g, bx, by, 14, 2, SH);
           // Patas del caballete
@@ -550,6 +555,28 @@
 
     room.interact('Tablón de misiones', 'Está vacío por ahora.\nEn el futuro, tus agentes colgarán aquí tareas y recordatorios.', 17.5 * T, 2.7 * T, 26);
     room.interact('Ventana', 'Es de noche. La luna ilumina la calle.\n"der Mond" = la luna.', 28 * T, 2.7 * T, 20);
+
+    // --- Modo 3D (src/world3d.js): la taberna entera en 3D con texturas pixel art ---
+    // Las luces 3D salen de las mismas luces 2D de la sala (velas, chimenea, faroles, ventanas)
+    const lights3d = room.lights.map((L) => {
+      const col = (L.c[0] << 16) | (L.c[1] << 8) | L.c[2];
+      if (L.c[2] > L.c[0]) return { x: L.x, z: L.y + 2, h: 30, color: col, intensity: 0.4, distance: L.r * 1.4 };   // luna / nieve
+      if (L.r >= 150) return { x: L.x, z: L.y + 10, h: 9, color: 0xff8a3c, intensity: 1.9, distance: 230, glow: 34, flicker: 0.18 }; // chimenea
+      return { x: L.x, z: L.y, h: 20, color: col, intensity: L.i * 1.35, distance: L.r * 1.5, flicker: 0.08 };
+    });
+    room.mode3d = true;
+    room.w3d = {
+      kind: 'indoor',
+      yaw: 0,
+      wallH: 46,
+      sideStyle: 'wood',
+      rightDoor: { y0: OUT_Y0, y1: OUT_Y1 },
+      models: [
+        ...[5 * T, 9 * T].map((lx) => ({ kind: 'hangLamp', x: lx, z: Math.round(4.3 * T), blob: 0 })),
+        ...[8 * T, 15 * T].flatMap((ly) => [{ kind: 'wallLamp', x: T, z: ly - 4, side: -1, blob: 0 }, { kind: 'wallLamp', x: WW - T, z: ly - 4, side: 1, blob: 0 }]),
+      ],
+      lights: lights3d,
+    };
 
     return room;
   };
