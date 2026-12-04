@@ -608,11 +608,22 @@
     const sm = 1 - Math.exp(-dt * 6);
     camT.x += (player.x - camT.x) * sm;
     camT.z += (player.y - camT.z) * sm;
-    const pitch = Math.max(0.3, Math.min(PITCH0, PITCH0 + (PITCH1 + userPitch * e - PITCH0) * e));
+    // Zonas de cámara: cerca de algo muy alto (la puerta del demonio) la cámara baja y mira más arriba
+    let zt = 0, zPitch = 0, zLift = 0;
+    for (const Z of d.camZones || []) {
+      const dd = Math.hypot(player.x - Z.x, player.y - Z.z);
+      const f = Math.max(0, Math.min(1, (Z.r - dd) / (Z.r * 0.5)));
+      if (f > zt) { zt = f; zPitch = Z.pitch; zLift = Z.lift; }
+    }
+    w.zone = (w.zone || 0) + (zt - (w.zone || 0)) * (1 - Math.exp(-dt * 2.5));
+    if (zt > 0) { w.zPitch = zPitch; w.zLift = zLift; }
+    const zk = w.zone * e;
+    const basePitch = PITCH1 + ((w.zPitch || PITCH1) - PITCH1) * zk;
+    const pitch = Math.max(0.3, Math.min(PITCH0, PITCH0 + (basePitch + userPitch * e - PITCH0) * e));
     // Distancia inicial: la que encuadra lo mismo que la vista 2D (12 casillas de alto)
     const dist0 = (G.VIEW_TILES_TALL * G.TILE / 2) / Math.tan((FOV / 2) * Math.PI / 180);
     const dist = (dist0 + (DIST1 - dist0) * e) * (1 + (userZoom - 1) * e);
-    const ty = 10 * e;
+    const ty = 10 * e + (w.zLift || 0) * zk;
     const hd = Math.cos(pitch) * dist;
     camera.position.set(camT.x + Math.sin(yaw) * hd, ty + Math.sin(pitch) * dist, camT.z + Math.cos(yaw) * hd);
     camera.lookAt(camT.x, ty, camT.z - 8 * (1 - e));
