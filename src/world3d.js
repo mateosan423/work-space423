@@ -156,14 +156,22 @@
     scene = new THREE.Scene();
     const W = room.pw, H = room.ph, d = room.w3d;
     const indoor = d.kind === 'indoor';
-    const FOG = indoor ? 0x0b0706 : 0x0a1324;
+    const sea = d.env === 'sea';                       // bajo el mar (Atlantis)
+    const FOG = d.fog !== undefined ? d.fog : indoor ? 0x0b0706 : sea ? 0x08384a : 0x0a1324;
     scene.background = new THREE.Color(FOG);
-    scene.fog = indoor ? new THREE.Fog(FOG, 230, 600) : new THREE.Fog(FOG, 170, 520);
+    scene.fog = indoor ? new THREE.Fog(FOG, 230, 600) : sea ? new THREE.Fog(FOG, 120, 430) : new THREE.Fog(FOG, 170, 520);
     const w = { room, scene, indoor, stands: [], anims: [], lights: [], glows: [], k: 0 };
 
     if (indoor) {
-      // Interior: penumbra cálida (las antorchas hacen el resto)
-      scene.add(new THREE.HemisphereLight(0x9a8aa0, 0x2a1c14, 0.5));
+      // Interior: penumbra cálida (las antorchas hacen el resto); el panteón la pide más fría
+      const hm = d.hemi || [0x9a8aa0, 0x2a1c14, 0.5];
+      scene.add(new THREE.HemisphereLight(hm[0], hm[1], hm[2]));
+    } else if (sea) {
+      // Bajo el mar: luz verdeazulada que baja de la superficie
+      scene.add(new THREE.HemisphereLight(0x5ab8c8, 0x082028, 0.62));
+      const sun = new THREE.DirectionalLight(0xb8f0ff, 0.32);
+      sun.position.set(60, 400, 120);
+      scene.add(sun);
     } else {
       // Luz ambiente de noche (azulada) y luna
       scene.add(new THREE.HemisphereLight(0x7f93c8, 0x1c2234, 0.62));
@@ -195,9 +203,10 @@
       const { g, tex } = canvasTex(64, 64);
       for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
         const n = hash(x, y);
-        g.fillStyle = n < 0.33 ? '#cdd9e6' : n < 0.66 ? '#d3dfeb' : '#c7d4e2';
+        // fuera, nieve; bajo el mar, arena clara del fondo
+        g.fillStyle = sea ? (n < 0.33 ? '#c9c2a2' : n < 0.66 ? '#d2cbab' : '#c2bb9b') : n < 0.33 ? '#cdd9e6' : n < 0.66 ? '#d3dfeb' : '#c7d4e2';
         g.fillRect(x, y, 2, 2);
-        if (n > 0.97) { g.fillStyle = '#f2f7fc'; g.fillRect(x, y, 1, 1); }
+        if (n > 0.97) { g.fillStyle = sea ? '#e8e2c8' : '#f2f7fc'; g.fillRect(x, y, 1, 1); }
       }
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(40, 40);
@@ -206,6 +215,8 @@
       outer.position.set(W / 2, -0.4, H / 2);
       scene.add(outer);
     }
+    // Bajo el mar: cáusticas que bailan en el fondo y rayos de luz que bajan de la superficie
+    if (sea) w.seaFx = buildSeaFx(scene, W, H);
 
     // Sprites de la sala puestos de pie
     const stands = new THREE.Group();
@@ -297,20 +308,20 @@
       }
     }
 
-    // Nieve 3D alrededor de la cámara
+    // Nieve 3D alrededor de la cámara (bajo el mar: burbujas que suben)
     if (!indoor) {
-      const N = 2400;
+      const N = sea ? 900 : 2400;
       const pos = new Float32Array(N * 3), vel = new Float32Array(N), ph = new Float32Array(N);
       for (let i = 0; i < N; i++) {
         pos[i * 3] = (Math.random() - 0.5) * 600;
         pos[i * 3 + 1] = Math.random() * 200 - (d.terrain ? d.terrain.DROP : 0);
         pos[i * 3 + 2] = (Math.random() - 0.5) * 600;
-        vel[i] = 10 + Math.random() * 16;
+        vel[i] = sea ? -(6 + Math.random() * 10) : 10 + Math.random() * 16;
         ph[i] = Math.random() * 6;
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const mat = new THREE.PointsMaterial({ color: 0xf0f6ff, size: 1.6, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false });
+      const mat = new THREE.PointsMaterial({ color: sea ? 0xd0f8ff : 0xf0f6ff, size: sea ? 1.2 : 1.6, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false });
       const pts = new THREE.Points(geo, mat);
       pts.frustumCulled = false;
       scene.add(pts);
@@ -371,7 +382,29 @@
       g.fillStyle = '#5a3826'; g.fillRect(0, rail, len, 1); g.fillStyle = '#3a2216'; g.fillRect(0, rail + 1, len, 2);
       g.fillStyle = '#24150c'; g.fillRect(0, h - 4, len, 4);
     }
-    const sides = d.sideStyle === 'wood' ? planks : stones;
+    // Paredes de mármol (el panteón): sillares claros, pilastras, friso de grecas arriba y zócalo
+    function marble(g, len, h) {
+      g.fillStyle = '#b9b3a6'; g.fillRect(0, 0, len, h);
+      for (let y = 8, row = 0; y < h - 6; y += 8, row++) {
+        for (let x = -(row % 2) * 12; x < len; x += 24) {
+          const n = hash(x + 3, row);
+          g.fillStyle = n < 0.33 ? '#e6e1d6' : n < 0.66 ? '#ddd7ca' : '#e9e4da';
+          g.fillRect(x + 1, y + 1, 22, 6);
+          g.fillStyle = '#f4f0e8'; g.fillRect(x + 1, y + 1, 22, 1);
+        }
+      }
+      for (let x = 20; x < len; x += 56) {                         // pilastras
+        g.fillStyle = '#f0ece2'; g.fillRect(x, 8, 8, h - 14);
+        g.fillStyle = '#c9c3b6'; g.fillRect(x + 6, 8, 2, h - 14); g.fillRect(x + 2, 8, 1, h - 14);
+      }
+      g.fillStyle = '#e6e1d6'; g.fillRect(0, 0, len, 8);           // friso de grecas
+      g.fillStyle = '#c9a227'; g.fillRect(0, 0, len, 1); g.fillRect(0, 7, len, 1);
+      g.fillStyle = '#2a5a7a';
+      for (let x = 0; x < len; x += 8) { g.fillRect(x + 1, 2, 5, 1); g.fillRect(x + 5, 2, 1, 4); g.fillRect(x + 2, 5, 4, 1); }
+      g.fillStyle = '#8a8478'; g.fillRect(0, h - 6, len, 6);       // zócalo
+      g.fillStyle = '#a8a294'; g.fillRect(0, h - 6, len, 1);
+    }
+    const sides = d.sideStyle === 'wood' ? planks : d.sideStyle === 'marble' ? marble : stones;
     const SZ0 = 2 * T, SZ1 = H - T, SL = SZ1 - SZ0;  // las laterales van de la pared del fondo al murete
     const left = canvasTex(SL, HW), right = canvasTex(SL, HW);
     const rcol = (z) => z - SZ0;                     // pared derecha: la textura va de norte a sur
@@ -1256,6 +1289,9 @@
       flames(x, y + 3.9, z, 6, 8, FIRE, seed, 0.7);
     }
 
+    // Modelos de otros archivos (src/models-sea.js: el mundo A1, Atlantis)
+    for (const f of G.Models3D || []) Object.assign(MODELS, f({ THREE, add, B, C, mat, tex, px, noise, M, w, flames, group, hash }));
+
     // --- Árboles con instancias ---
     const trees = objs.filter((o) => o.m3d.kind === 'tree').map((o) => o.m3d);
     if (trees.length) {
@@ -1297,6 +1333,65 @@
       if (gy) for (let i = n0; i < group.children.length; i++) group.children[i].position.y += gy;
     }
     return group;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Bajo el mar: cáusticas (la luz ondulada del oleaje proyectada en la arena) y rayos de luz inclinados
+  // que bajan de la superficie y se mecen despacio.
+  // ---------------------------------------------------------------------------
+  function buildSeaFx(scene, W, H) {
+    // Cáusticas: lienzo de 64x64 que se repite (patrón periódico) y se recalcula unas 10 veces por segundo
+    const S = 64, ct = canvasTex(S, S);
+    ct.tex.wrapS = ct.tex.wrapT = THREE.RepeatWrapping;
+    ct.tex.repeat.set(2400 / 96, 2400 / 96);
+    const img = ct.g.createImageData(S, S);
+    const k = (Math.PI * 2) / S;
+    function paint(t) {
+      const d = img.data;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const v = Math.sin(x * k * 2 + t * 0.9 + Math.sin(y * k * 3 + t * 0.6) * 1.4) + Math.sin(y * k * 2 - t * 0.7 + Math.sin(x * k * 3 - t * 0.5) * 1.4);
+        const a = Math.max(0, 1 - Math.abs(v) * 1.6);               // líneas brillantes donde se cruzan las ondas
+        const i = (y * S + x) * 4;
+        const c = a > 0.55 ? 255 : a > 0.25 ? 150 : 0;
+        d[i] = c * 0.7; d[i + 1] = c; d[i + 2] = c; d[i + 3] = 255;
+      }
+      ct.g.putImageData(img, 0, 0);
+      ct.tex.needsUpdate = true;
+    }
+    paint(0);
+    const caus = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshBasicMaterial({ map: ct.tex, transparent: true, opacity: 0.11, blending: THREE.AdditiveBlending, depthWrite: false }));
+    caus.rotation.x = -Math.PI / 2;
+    caus.position.set(W / 2, 0.15, H / 2);
+    scene.add(caus);
+
+    // Rayos de luz: planos cruzados altos con un degradado (brillan arriba, se apagan abajo)
+    const rt = canvasTex(8, 64);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 8; x++) {
+      const edge = 1 - Math.abs(x - 3.5) / 4;
+      rt.g.fillStyle = `rgba(200,250,255,${(edge * (0.08 + (1 - y / 64) * 0.5)).toFixed(3)})`;
+      rt.g.fillRect(x, y, 1, 1);
+    }
+    rt.tex.magFilter = THREE.LinearFilter; rt.tex.minFilter = THREE.LinearFilter; rt.tex.needsUpdate = true;
+    const rays = [];
+    let seed = 3;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 14; i++) {
+      const mat = new THREE.MeshBasicMaterial({ map: rt.tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+      const wd = 18 + rnd() * 26, hh = 230;
+      const geo = new THREE.PlaneGeometry(wd, hh); geo.translate(0, hh / 2, 0);
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(geo, mat)); const m2 = new THREE.Mesh(geo, mat); m2.rotation.y = Math.PI / 2; g.add(m2);
+      g.position.set(-80 + rnd() * (W + 160), 0, -60 + rnd() * (H + 120));
+      g.rotation.z = 0.28; g.rotation.x = -0.12;
+      scene.add(g);
+      rays.push({ g, mat, ph: rnd() * 6, sp: 0.2 + rnd() * 0.3 });
+    }
+    let last = -1;
+    function update(t) {
+      if (t - last > 0.09) { paint(t); last = t; }
+      for (const R of rays) R.mat.opacity = 0.35 + 0.35 * Math.sin(t * R.sp + R.ph);
+    }
+    return { update };
   }
 
   // ---------------------------------------------------------------------------
@@ -1942,6 +2037,7 @@
 
     // Mar: olas, espuma en la orilla, luna y su reflejo
     if (w.terrain) w.terrain.update(t, dt, camera, camT);
+    if (w.seaFx) w.seaFx.update(t, camT);
 
     // Luces que titilan
     const f6 = t * 9;
@@ -1956,6 +2052,7 @@
         let x = pos[i * 3] + (-4 + Math.sin(t * 1.2 + s.ph[i]) * 6) * dt;
         let z = pos[i * 3 + 2];
         if (y < (d.heightAt ? d.heightAt(x, z) : 0)) { y += 200; x = camT.x + (Math.random() - 0.5) * 600; z = camT.z + (Math.random() - 0.5) * 600; }
+        else if (y > 200) { y -= 200; x = camT.x + (Math.random() - 0.5) * 600; z = camT.z + (Math.random() - 0.5) * 600; }   // burbujas
         if (x < camT.x - 300) x += 600; else if (x > camT.x + 300) x -= 600;
         if (z < camT.z - 300) z += 600; else if (z > camT.z + 300) z -= 600;
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;

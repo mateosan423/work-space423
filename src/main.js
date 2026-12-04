@@ -56,6 +56,17 @@
   }
 
   // ---- Cambio de sala con fundido a negro ----
+  // Cada nivel es un mundo (A1: Atlantis · A2: la taberna). Al pasar de uno a otro sale una pantalla de carga.
+  const WORLDS = {
+    a1: { title: 'Atlantis', sub: 'Mundo A1 · Deutsch für Anfänger', cls: 'a1' },
+    a2: { title: 'La Taberna', sub: 'Mundo A2 · Deutsch für Fortgeschrittene Anfänger', cls: 'a2' },
+  };
+  const worldOf = (r) => r.world || 'a2';
+  const loadEl = document.createElement('div');
+  loadEl.id = 'loadcard';
+  loadEl.innerHTML = '<div class="lc-title"></div><div class="lc-sub"></div><div class="lc-dots"><i></i><i></i><i></i></div>';
+  document.body.appendChild(loadEl);
+
   let changing = false;
   function goTo(roomId, spawnId) {
     if (changing) return;
@@ -63,6 +74,13 @@
     closeDialog();
     promptEl.classList.add('hidden');
     fadeEl.classList.add('on');
+    const cross = worldOf(getRoom(roomId)) !== worldOf(room);
+    if (cross) {
+      const Wd = WORLDS[worldOf(getRoom(roomId))];
+      loadEl.className = 'on ' + Wd.cls;
+      loadEl.querySelector('.lc-title').textContent = Wd.title;
+      loadEl.querySelector('.lc-sub').textContent = Wd.sub;
+    }
     setTimeout(() => {
       if (room.onLeave) room.onLeave();
       room = getRoom(roomId);
@@ -72,8 +90,12 @@
       player.moving = false;
       updateCamera(0, true);
       titleEl.textContent = room.name;
-      fadeEl.classList.remove('on');
-      setTimeout(() => { changing = false; }, 200);
+      // entre mundos, la pantalla de carga se queda un poco más (y da tiempo a montar la escena 3D)
+      setTimeout(() => {
+        fadeEl.classList.remove('on');
+        loadEl.className = '';
+        setTimeout(() => { changing = false; }, 200);
+      }, cross ? 1400 : 0);
     }, 260);
   }
 

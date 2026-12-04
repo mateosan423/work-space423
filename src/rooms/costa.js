@@ -209,6 +209,7 @@
     room.staticCanvas = buildStatic();
     room.spawns = {
       desdeAfueras: { x: T + 12, y: RZ + 4, dir: 'right' },
+      desdeMar: { x: S0 - 48, y: 10 * T, dir: 'left' },          // la ballena de Atlantis te deja en la playa
     };
 
     // --- Salida al oeste: vuelve a las afueras ---
@@ -230,7 +231,14 @@
       if (y >= PIER.z0 + 3 && y + 2 <= PIER.z1 - 3) room.solid(PIER.x1, y, WW - PIER.x1, 2);
       else room.solid(Math.round(shore(y)) + 2, y, WW, 2);
     }
-    room.interact('El mar', '«das Meer» = el mar · «die Welle» = la ola.\n«der Strand» = la playa · «der Sand» = la arena.', S0 - 8, 10 * T, 22);
+    room.interact('El mar', '«das Meer» = el mar · «die Welle» = la ola.\n«der Strand» = la playa · «der Sand» = la arena.\nBajo el agua duerme Atlantis (mundo A1): toca el agua para bajar.', S0 - 20, 10 * T, 22);
+    // Tocar el agua (la orilla o el final del muelle) carga el mundo A1: Atlantis
+    for (let y = 0; y < WH; y += 4) {
+      if (y >= PIER.z0 && y < PIER.z1) continue;
+      const s = Math.min(shore(y), shore(y + 2), shore(y + 4));
+      room.exit(Math.round(s) - 1, y, 4, 4, 'atlantis', 'desdeSuperficie');
+    }
+    room.exit(PIER.x1 - 3, PIER.z0 + 3, 4, PIER.z1 - PIER.z0 - 6, 'atlantis', 'desdeSuperficie');
 
     // --- Faroles ---
     LAMPS.forEach((L, i) => {
