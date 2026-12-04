@@ -134,6 +134,7 @@
     const dots = Array.from({ length: 6 }, () => [Math.floor(r() * 8) - 4, Math.floor(r() * 6) - 3]);
     room.objects.push({
       sortY: cy,
+      bb: [cx - 7, cy - 18, cx + 7, cy + 2], // recuadro del sprite (vista 3D)
       draw(g) {
         ell(g, cx, cy, 5, 1, SH);
         ell(g, cx, cy - 12, 6, 5, OL);

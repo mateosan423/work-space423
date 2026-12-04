@@ -286,7 +286,7 @@
     room.light(T + 4, PD_CY, 50, 0.5, [255, 190, 110]);
 
     room.solid(SIGN.x - 2, SIGN.y - 2, 4, 2);
-    room.objects.push({ sortY: SIGN.y, draw: drawSign });
+    room.objects.push({ sortY: SIGN.y, draw: drawSign, bb: [SIGN.x - 16, SIGN.y - 25, SIGN.x + 14, SIGN.y + 2], anim: true });
     room.interact('Letrero: ÜBEN',
       '«üben» significa «practicar».\nCruza la puerta para abrir el menú de práctica: artículos, escritura y temas de conversación.',
       SIGN.x, SIGN.y - 2, 16);
@@ -306,6 +306,20 @@
     // Sitios para agentes (por ejemplo, un guardián de las mazmorras)
     room.seat('pasillo-guardian-1', 17 * T, 3.2 * T, 'down');
     room.seat('pasillo-guardian-2', 23 * T, 3.2 * T, 'down');
+
+    // --- Modo 3D (src/world3d.js): el pasillo se ve en 3D con texturas 2D ---
+    room.mode3d = true;
+    room.w3d = {
+      kind: 'indoor',
+      yaw: 0,                                     // cámara de frente a la pared de las puertas
+      wallH: 46,
+      leftDoor: { y0: PD_Y0, y1: PD_Y1 },
+      lights: [
+        ...TORCHES.map((tx) => ({ x: Math.round(tx * T), z: 2 * T + 5, h: 30, color: 0xffa050, intensity: 1.15, distance: 120, glow: 18, flicker: 0.12 })),
+        { x: (BACK_TX + 1) * T, z: 2 * T + 8, h: 18, color: 0xffbe6e, intensity: 0.7, distance: 70 },
+        { x: T + 8, z: PD_CY, h: 22, color: 0xffbe6e, intensity: 0.9, distance: 80 },
+      ],
+    };
 
     return room;
   };

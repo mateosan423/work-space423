@@ -31,6 +31,7 @@
   loadThree().catch(() => { /* sin 3D: las afueras se ven en 2D */ });
 
   let renderer = null, scene, camera, canvas, world = null;
+  const worlds = new Map(); // escenas ya construidas, por sala
   let k = 0, active = false, enterAt = 0;
   let drag = null, userYaw = 0, userPitch = 0, userZoom = 1, hintEl = null;
   const camT = { x: 0, z: 0 };
@@ -150,19 +151,25 @@
   // ---------------------------------------------------------------------------
   function build(room) {
     scene = new THREE.Scene();
-    const FOG = 0x0a1324;
-    scene.background = new THREE.Color(FOG);
-    scene.fog = new THREE.Fog(FOG, 170, 520);
     const W = room.pw, H = room.ph, d = room.w3d;
-    const w = { room, stands: [], anims: [], lights: [], glows: [], k: 0 };
+    const indoor = d.kind === 'indoor';
+    const FOG = indoor ? 0x0b0706 : 0x0a1324;
+    scene.background = new THREE.Color(FOG);
+    scene.fog = indoor ? new THREE.Fog(FOG, 230, 600) : new THREE.Fog(FOG, 170, 520);
+    const w = { room, scene, indoor, stands: [], anims: [], lights: [], glows: [], k: 0 };
 
-    // Luz ambiente de noche (azulada) y luna
-    scene.add(new THREE.HemisphereLight(0x7f93c8, 0x1c2234, 0.62));
-    const moon = new THREE.DirectionalLight(0xa8b8ff, 0.32);
-    moon.position.set(-160, 300, -220);
-    scene.add(moon);
+    if (indoor) {
+      // Interior: penumbra cálida (las antorchas hacen el resto)
+      scene.add(new THREE.HemisphereLight(0x9a8aa0, 0x2a1c14, 0.5));
+    } else {
+      // Luz ambiente de noche (azulada) y luna
+      scene.add(new THREE.HemisphereLight(0x7f93c8, 0x1c2234, 0.62));
+      const moon = new THREE.DirectionalLight(0xa8b8ff, 0.32);
+      moon.position.set(-160, 300, -220);
+      scene.add(moon);
+    }
 
-    // Suelo: la textura del mapa 2D (se redibuja para las huellas)
+    // Suelo: la textura del mapa 2D (fuera se redibuja para las huellas; dentro, para las puertas animadas)
     const gr = canvasTex(W, H);
     gr.g.drawImage(room.staticCanvas, 0, 0);
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshPhongMaterial({ map: gr.tex, specular: 0x000000, shininess: 0 }));
@@ -171,8 +178,11 @@
     scene.add(ground);
     w.ground = { ...gr, lastDraw: -1, count: -1 };
 
+    // Interior: paredes de verdad (fondo con sus puertas, laterales y un murete delante)
+    if (indoor) w.walls = buildWalls(room, d);
+
     // Nieve alrededor del mapa (hasta perderse en la niebla)
-    {
+    if (!indoor) {
       const { g, tex } = canvasTex(64, 64);
       for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
         const n = hash(x, y);
@@ -216,7 +226,7 @@
     }
 
     // Árboles de decoración fuera del mapa, para que el bosque siga hasta la niebla
-    {
+    if (!indoor) {
       let seed = 7;
       const r = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
       const ring = [];
@@ -250,8 +260,10 @@
     }
 
     // Fachada de la taberna: pared de troncos con ventanas iluminadas, puerta y tejado nevado
-    w.facade = buildFacade(d, H);
-    scene.add(w.facade.group);
+    if (!indoor) {
+      w.facade = buildFacade(d, H);
+      scene.add(w.facade.group);
+    }
 
     // Luces
     for (const L of d.lights) {
@@ -268,7 +280,7 @@
     }
 
     // Nieve 3D alrededor de la cámara
-    {
+    if (!indoor) {
       const N = 2400;
       const pos = new Float32Array(N * 3), vel = new Float32Array(N), ph = new Float32Array(N);
       for (let i = 0; i < N; i++) {
@@ -287,6 +299,127 @@
       w.snow = { pts, pos, vel, ph, N };
     }
     return w;
+  }
+
+  // Paredes de una sala interior (el pasillo). La pared del fondo usa la franja de arriba del mapa 2D,
+  // con sus puertas y antorchas animadas (se redibuja cada fotograma); el murete de delante usa la franja
+  // de abajo (puertas cerradas); las paredes laterales son de piedra y la izquierda tiene la puerta «Üben».
+  function buildWalls(room, d) {
+    const T = G.TILE, W = room.pw, H = room.ph, HW = d.wallH || 44, FRONT = 18;
+    const group = new THREE.Group();
+    scene.add(group);
+    const comp = document.createElement('canvas');
+    comp.width = W; comp.height = H;
+    const cg = comp.getContext('2d');
+    const wallMat = (tex) => new THREE.MeshPhongMaterial({ map: tex, specular: 0x000000, shininess: 0, side: THREE.DoubleSide });
+
+    // Pared del fondo (de cara a la cámara) y murete de delante
+    const back = canvasTex(W, 2 * T);
+    const backMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, HW), wallMat(back.tex));
+    backMesh.position.set(W / 2, HW / 2, 2 * T);
+    group.add(backMesh);
+    const front = canvasTex(W, T);
+    // el murete mira a la cámara y ninguna antorcha lo ilumina de frente: brilla un poco por sí mismo
+    const frontMat = wallMat(front.tex);
+    frontMat.emissive = new THREE.Color(0xffffff); frontMat.emissiveMap = front.tex; frontMat.emissiveIntensity = 0.45;
+    const frontMesh = new THREE.Mesh(new THREE.PlaneGeometry(W, FRONT), frontMat);
+    frontMesh.position.set(W / 2, FRONT / 2, H - T);
+    group.add(frontMesh);
+
+    // Paredes laterales de piedra
+    function stones(g, len, h, seed) {
+      g.fillStyle = '#2e2a27'; g.fillRect(0, 0, len, h);
+      for (let y = 0, row = 0; y < h; y += 6, row++) {
+        let x = -Math.floor(hash(row, seed) * 10) - (row % 2) * 6;
+        while (x < len) {
+          const bw = 10 + Math.floor(hash(x + 500, row + seed) * 9);
+          const n = hash(x, row * 7 + seed);
+          g.fillStyle = n < 0.33 ? '#57524e' : n < 0.66 ? '#4d4844' : '#615b56';
+          g.fillRect(x, y, bw - 1, 5);
+          g.fillStyle = '#6a645f'; g.fillRect(x, y, bw - 1, 1);
+          x += bw;
+        }
+      }
+      g.fillStyle = '#1e1b19'; g.fillRect(0, h - 3, len, 3);
+    }
+    const SZ0 = 2 * T, SZ1 = H - T, SL = SZ1 - SZ0;  // las laterales van de la pared del fondo al murete
+    const left = canvasTex(SL, HW), right = canvasTex(SL, HW);
+    stones(right.g, SL, HW, 11); right.tex.needsUpdate = true;
+    const lcol = (z) => SZ1 - z;                     // pared izquierda: la textura va de sur a norte
+    function paintLeft(open) {
+      const g = left.g;
+      stones(g, SL, HW, 3);
+      if (d.leftDoor) {
+        const c0 = lcol(d.leftDoor.y1), c1 = lcol(d.leftDoor.y0), top = HW - 32;
+        g.fillStyle = '#1a0f0a'; g.fillRect(c0 - 3, top - 3, c1 - c0 + 6, HW - top + 3);
+        g.fillStyle = '#77706a'; g.fillRect(c0 - 3, top - 3, c1 - c0 + 6, 3);
+        g.fillStyle = '#77706a'; g.fillRect(c0 - 3, top, 2, HW - top); g.fillRect(c1 + 1, top, 2, HW - top);
+        if (open > 0.05) {
+          g.fillStyle = '#0b0706'; g.fillRect(c0, top, c1 - c0, HW - top);
+          g.fillStyle = 'rgba(255,190,110,0.35)'; g.fillRect(c0, HW - 10, c1 - c0, 10);
+          const leaf = Math.round((1 - open) * (c1 - c0));
+          g.fillStyle = '#4e2f19'; g.fillRect(c0, top, leaf, HW - top);
+        } else {
+          g.fillStyle = '#6b4426'; g.fillRect(c0, top, c1 - c0, HW - top);
+          for (let x = c0 + 3; x < c1; x += 4) { g.fillStyle = '#4e2f19'; g.fillRect(x, top, 1, HW - top); }
+          g.fillStyle = '#2a2a2a'; g.fillRect(c0, top + 5, c1 - c0, 1); g.fillRect(c0, HW - 7, c1 - c0, 1);
+          // placa con las tres gemas (der · die · das)
+          const px = Math.round((c0 + c1) / 2) - 3;
+          g.fillStyle = '#1a0f0a'; g.fillRect(px - 1, top + 8, 8, 6);
+          g.fillStyle = '#efe6cf'; g.fillRect(px, top + 9, 6, 4);
+          ['#3f7fd0', '#d04848', '#4fa04f'].forEach((c, i) => { g.fillStyle = c; g.fillRect(px + 1 + i * 2, top + 10, 1, 2); });
+          g.fillStyle = '#c9a227'; g.fillRect(c1 - 4, top + 17, 2, 2);
+        }
+      }
+      left.tex.needsUpdate = true;
+    }
+    paintLeft(0);
+    const leftMesh = new THREE.Mesh(new THREE.PlaneGeometry(SL, HW), wallMat(left.tex));
+    leftMesh.rotation.y = Math.PI / 2;               // mira hacia +x (hacia el pasillo)
+    leftMesh.position.set(T, HW / 2, (SZ0 + SZ1) / 2);
+    group.add(leftMesh);
+    const rightMesh = new THREE.Mesh(new THREE.PlaneGeometry(SL, HW), wallMat(right.tex));
+    rightMesh.rotation.y = -Math.PI / 2;             // mira hacia -x
+    rightMesh.position.set(W - T, HW / 2, (SZ0 + SZ1) / 2);
+    group.add(rightMesh);
+
+    // Si la cámara gira y una pared queda entre ella y el jugador, se vuelve casi transparente
+    function fade(mesh, on) {
+      const m = mesh.material, target = on ? 0.15 : 1;
+      m.opacity += (target - m.opacity) * 0.2;
+      m.transparent = m.opacity < 0.99;
+      m.depthWrite = !m.transparent;
+    }
+
+    let doorOpen = 0, drawn = 0;
+    function update(t, player, dt, cam, ground) {
+      // Mapa compuesto: estático + capas «under» (puertas que se abren al acercarse, antorchas)
+      cg.drawImage(room.staticCanvas, 0, 0);
+      for (const o of room.under) o.draw(cg, t, player, dt);
+      back.g.clearRect(0, 0, W, 2 * T);
+      back.g.drawImage(comp, 0, 0, W, 2 * T, 0, 0, W, 2 * T);
+      back.tex.needsUpdate = true;
+      front.g.drawImage(comp, 0, H - T, W, T, 0, 0, W, T);
+      front.tex.needsUpdate = true;
+      // Suelo: el mapa compuesto con las franjas de pared oscurecidas (las paredes ya son 3D)
+      const fg = ground.g;
+      fg.drawImage(comp, 0, 0);
+      fg.fillStyle = '#0b0706';
+      fg.fillRect(0, 0, W, 2 * T); fg.fillRect(0, H - T, W, T); fg.fillRect(0, 0, T, H); fg.fillRect(W - T, 0, T, H);
+      ground.tex.needsUpdate = true;
+      // Puerta «Üben» de la pared izquierda
+      if (d.leftDoor) {
+        const cy = (d.leftDoor.y0 + d.leftDoor.y1) / 2;
+        const near = Math.abs(player.y - cy) < 22 && player.x < T + 28;
+        doorOpen = Math.max(0, Math.min(1, doorOpen + (near ? 1 : -1) * dt * 6));
+        const o = Math.round(doorOpen * 4) / 4;
+        if (o !== drawn) { drawn = o; paintLeft(o); }
+      }
+      fade(backMesh, cam.z < 2 * T);
+      fade(leftMesh, cam.x < T);
+      fade(rightMesh, cam.x > W - T);
+    }
+    return { group, update };
   }
 
   function buildFacade(d, H) {
@@ -441,12 +574,17 @@
 
   function render(room, player, t, dt) {
     if (!renderer) setup();
-    if (!world || world.room !== room) world = build(room);
+    if (!world || world.room !== room) {
+      world = worlds.get(room.id) || build(room);   // cada sala construye su escena una sola vez
+      worlds.set(room.id, world);
+    }
+    scene = world.scene;
     if (!active) {
       active = true;
       showHint();
       enterAt = t;
       camT.x = player.x; camT.z = player.y;
+      userYaw = 0; userPitch = 0;
     }
     canvas.style.display = 'block';
     const w = world, d = room.w3d;
@@ -455,14 +593,15 @@
     k = Math.min(1, (t - enterAt) / TRANSITION);
     const e = ease(k);
     const lie = (1 - ease(Math.min(1, k * 1.25))) * (Math.PI / 2);   // los sprites se levantan un poco antes
-    const yaw = YAW1 * e + userYaw;
+    const yaw = (d.yaw !== undefined ? d.yaw : YAW1) * e + userYaw;
     G.Input.yaw = yaw;
     for (const m of w.stands) { m.rotation.x = -lie; m.rotation.y = yaw; m.position.y = lie > 0.01 ? 0.25 : 0; }
     w.player.mesh.rotation.x = -lie; w.player.mesh.rotation.y = yaw;
     const rise = ease(Math.min(1, k * 1.15));
-    w.facade.group.scale.y = Math.max(0.02, rise);
-    w.facade.group.visible = rise > 0.06;
-    if (w.facade.smoke) w.facade.smoke(t, rise);
+    const shell = w.indoor ? w.walls.group : w.facade.group;
+    shell.scale.y = Math.max(0.02, rise);
+    shell.visible = rise > 0.06;
+    if (w.facade && w.facade.smoke) w.facade.smoke(t, rise);
     w.blobs.visible = k > 0.6;
 
     // Cámara: sigue al jugador con suavizado
@@ -491,13 +630,18 @@
     // Sprites animados (faroles, hoguera, muñeco de nieve)
     for (const paint of w.anims) paint(t);
 
-    // Puerta de la taberna
-    const near = Math.abs(player.y - d.DCY) < 22 && player.x < d.FW + 28;
-    w.doorOpen = Math.max(0, Math.min(1, (w.doorOpen || 0) + (near ? 1 : -1) * dt * 6));
-    w.facade.setDoor(w.doorOpen);
+    if (w.indoor) {
+      // Interior: paredes, puertas animadas y suelo
+      w.walls.update(t, player, dt, camera.position, w.ground);
+    } else {
+      // Puerta de la taberna
+      const near = Math.abs(player.y - d.DCY) < 22 && player.x < d.FW + 28;
+      w.doorOpen = Math.max(0, Math.min(1, (w.doorOpen || 0) + (near ? 1 : -1) * dt * 6));
+      w.facade.setDoor(w.doorOpen);
+    }
 
     // Huellas en el suelo (se redibuja unas pocas veces por segundo)
-    if (d.prints.length !== w.ground.count || t - w.ground.lastDraw > 0.6) {
+    if (d.prints && (d.prints.length !== w.ground.count || t - w.ground.lastDraw > 0.6)) {
       const g = w.ground.g;
       g.drawImage(room.staticCanvas, 0, 0);
       for (const p of d.prints) {
@@ -519,7 +663,7 @@
     for (const G2 of w.glows) { const s = G2.size * (1 + G2.flicker * Math.sin(f6 * 1.3 + G2.seed)); G2.s.scale.set(s, s, 1); G2.s.material.opacity = 0.55 * e; }
 
     // Nieve
-    {
+    if (w.snow) {
       const s = w.snow, pos = s.pos;
       for (let i = 0; i < s.N; i++) {
         let y = pos[i * 3 + 1] - s.vel[i] * dt;
