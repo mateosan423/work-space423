@@ -293,7 +293,7 @@
       room.solid(L.x - 2, L.y - 2, 4, 2);
       room.objects.push({
         sortY: L.y,
-        bb: [L.x - 6, L.y - 38, L.x + 7, L.y + 2], anim: true,
+        bb: [L.x - 6, L.y - 38, L.x + 7, L.y + 2], anim: true, m3d: { kind: 'lamp', x: L.x, z: L.y, blob: 5 },
         draw(g, t) {
           const x = L.x, y = L.y;
           ell(g, x + 1, y, 4, 1, SN.sh);
@@ -335,7 +335,7 @@
       room.solid(x - 8, y - 4, 16, 6);
       room.objects.push({
         sortY: y,
-        bb: [x - 13, y - 42, x + 13, y + 6], anim: true,
+        bb: [x - 13, y - 42, x + 13, y + 6], anim: true, m3d: { kind: 'campfire', x, z: y - 2, blob: 14 },
         draw(g, t) {
           ell(g, x, y, 11, 4, 'rgba(60,40,30,0.35)');
           ell(g, x, y - 1, 9, 3, '#3a2a22');                                  // ceniza bajo la nieve
@@ -363,7 +363,7 @@
         room.solid(lx, ly - 4, len, 4);
         room.objects.push({
           sortY: ly,
-          bb: [lx - 1, ly - 6, lx + len + 1, ly + 2],
+          bb: [lx - 1, ly - 6, lx + len + 1, ly + 2], m3d: { kind: 'log', x: lx + len / 2, z: ly - 2, len, blob: 7 },
           draw(g) {
             ell(g, lx + len / 2, ly + 1, len / 2 + 1, 1, SN.sh);
             rect(g, lx, ly - 5, len, 5, OL);
@@ -385,7 +385,7 @@
       room.solid(x - 6, y - 3, 12, 4);
       room.objects.push({
         sortY: y,
-        bb: [x - 12, y - 30, x + 13, y + 3], anim: true,
+        bb: [x - 12, y - 30, x + 13, y + 3], anim: true, m3d: { kind: 'snowman', x, z: y - 1, blob: 8 },
         draw(g, t) {
           ell(g, x + 2, y, 8, 2, SN.sh);
           ell(g, x, y - 5, 7, 5, OL); ell(g, x, y - 5, 6, 4, '#f4f8fb'); ell(g, x + 2, y - 4, 3, 2, '#d6e2ee');
@@ -411,7 +411,7 @@
       room.solid(x - 11, y - 7, 22, 8);
       room.objects.push({
         sortY: y,
-        bb: [x - 14, y - 32, x + 16, y + 5],
+        bb: [x - 14, y - 32, x + 16, y + 5], m3d: { kind: 'well', x, z: y - 3, blob: 13 },
         draw(g) {
           ell(g, x + 2, y + 1, 13, 3, SN.sh);
           ell(g, x, y - 3, 11, 5, OL);
@@ -439,7 +439,7 @@
       room.solid(x - 11, y - 4, 22, 4);
       room.objects.push({
         sortY: y,
-        bb: [x - 12, y - 14, x + 12, y + 2],
+        bb: [x - 12, y - 14, x + 12, y + 2], m3d: { kind: 'bench', x, z: y - 2, blob: 11 },
         draw(g) {
           ell(g, x + 1, y + 1, 12, 1, SN.sh);
           rect(g, x - 10, y - 3, 2, 4, OL); rect(g, x + 8, y - 3, 2, 4, OL);
@@ -460,7 +460,7 @@
       room.solid(x - 10, y - 8, 20, 8);
       room.objects.push({
         sortY: y,
-        bb: [x - 11, y - 16, x + 12, y + 3],
+        bb: [x - 11, y - 16, x + 12, y + 3], m3d: { kind: 'woodpile', x, z: y - 4, blob: 11 },
         draw(g) {
           ell(g, x + 1, y + 1, 11, 2, SN.sh);
           rect(g, x - 10, y - 12, 20, 12, OL);
@@ -482,7 +482,7 @@
       room.solid(x - 2, y - 2, 4, 2);
       room.objects.push({
         sortY: y,
-        bb: [x - 13, y - 21, x + 10, y + 1],
+        bb: [x - 13, y - 21, x + 10, y + 1], m3d: { kind: 'signpost', x, z: y - 1, blob: 4 },
         draw(g) {
           ell(g, x + 1, y, 4, 1, SN.sh);
           rect(g, x - 1, y - 20, 3, 20, OL); rect(g, x, y - 19, 1, 19, '#6b4426');
@@ -531,7 +531,7 @@
       // Pebeteros con fuego rojo a los lados
       BRAZIERS.forEach((B, i) => {
         room.solid(B.x - 5, B.y - 3, 10, 3);
-        room.objects.push({ sortY: B.y, bb: [B.x - 8, B.y - 40, B.x + 9, B.y + 3], anim: true, draw(g, t) { D.brazier(g, B.x, B.y, t, i * 3); } });
+        room.objects.push({ sortY: B.y, bb: [B.x - 8, B.y - 40, B.x + 9, B.y + 3], anim: true, m3d: { kind: 'brazier', x: B.x, z: B.y - 1, seed: i * 3, blob: 6 }, draw(g, t) { D.brazier(g, B.x, B.y, t, i * 3); } });
         room.light(B.x, B.y - 16, 70, 0.85, [255, 80, 40]);
       });
     }
@@ -559,7 +559,7 @@
     for (const t of trees) {
       if (t.y < WH - T && t.y > 2 * T && t.x < WW - T) room.solid(t.x - 3, t.y - 3, 6, 3);
       const tw = Math.max(5, Math.round(t.h * 0.4));
-      room.objects.push({ sortY: t.y, bb: [t.x - tw - 3, t.y - t.h - 6, t.x + tw + 7, t.y + 2], draw(g) { pine(g, t.x, t.y, t.h, t.dark); } });
+      room.objects.push({ sortY: t.y, bb: [t.x - tw - 3, t.y - t.h - 6, t.x + tw + 7, t.y + 2], m3d: { kind: 'tree', x: t.x, z: t.y - 1, h: t.h, dark: t.dark === '#1b3529' }, draw(g) { pine(g, t.x, t.y, t.h, t.dark); } });
     }
     const someTree = trees.find((t) => t.y > 4 * T && t.y < 9 * T && t.x > 8 * T && t.x < 15 * T) || trees[trees.length - 1];
     room.interact('Abeto', '«die Tanne» = el abeto.\n«der Wald» = el bosque · «der Baum» = el árbol.', someTree.x, someTree.y - 2, 16);

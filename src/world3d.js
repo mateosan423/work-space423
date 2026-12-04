@@ -204,7 +204,9 @@
     const blobs = new THREE.Group();
     scene.add(blobs);
     w.blobs = blobs;
+    const modelObjs = [];
     for (const o of room.objects) {
+      if (o.m3d) { modelObjs.push(o); continue; }  // tiene modelo 3D propio (faroles, árboles, hoguera…)
       if (!o.bb) continue;
       const [x0, y0, x1, y1] = o.bb;
       const bw = x1 - x0, bh = y1 - y0;
@@ -235,19 +237,17 @@
         const x = -260 + r() * (W + 520), z = -300 + r() * (H + 520);
         const inside = x > -6 && x < W + 6 && z > -6 && z < H + 6;
         if (inside || x < d.FW - 20) continue; // el lado izquierdo es la taberna
-        ring.push({ x: Math.round(x), z: Math.round(z), h: 30 + Math.floor(r() * 18) });
+        ring.push({ m3d: { kind: 'tree', x: Math.round(x), z: Math.round(z), h: 30 + Math.floor(r() * 18), dark: r() < 0.5 } });
       }
-      for (const t of ring) {
-        const tw = Math.max(5, Math.round(t.h * 0.4));
-        const bw = tw * 2 + 10, bh = t.h + 8;
-        const ct = canvasTex(bw, bh);
-        ct.g.save(); ct.g.translate(-(t.x - tw - 3), -(t.z - t.h - 6)); d.pine(ct.g, t.x, t.z, t.h, r() < 0.5 ? '#1b3529' : '#1f3d30'); ct.g.restore();
-        ct.tex.needsUpdate = true;
-        const mesh = new THREE.Mesh(standGeo(bw, bh, 2), spriteMat(ct.tex));
-        mesh.position.set(t.x + 2, 0, t.z);
-        mesh.rotation.order = 'YXZ';
-        stands.add(mesh);
-        w.stands.push(mesh);
+      modelObjs.push(...ring);
+    }
+    // Modelos 3D con texturas pixel art (fijos: no giran con la cámara)
+    if (modelObjs.length) {
+      w.models = buildModels(modelObjs, w);
+      scene.add(w.models);
+      for (const o of modelObjs) {
+        const m = o.m3d, rr = m.blob || (m.kind === 'tree' ? Math.max(5, m.h * 0.36) : 8);
+        addBlob(blobs, m.x, m.z, rr, rr * 0.8);
       }
     }
 
@@ -426,6 +426,241 @@
       fade(rightMesh, cam.x > W - T);
     }
     return { group, update };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Modelos 3D de los objetos de fuera (o.m3d = { kind, x, z, … }): cajas, conos y cilindros
+  // con texturas pixel art pequeñas y filtrado «nearest», sombreado plano. No giran con la cámara.
+  // Los árboles se dibujan con instancias (cientos de pinos en pocas llamadas de dibujo).
+  // ---------------------------------------------------------------------------
+  function buildModels(objs, w) {
+    const group = new THREE.Group();
+    const texCache = {};
+    function tex(key, tw, th, paint) {
+      if (texCache[key]) return texCache[key];
+      const t = canvasTex(tw, th);
+      paint(t.g, tw, th);
+      t.tex.needsUpdate = true;
+      return (texCache[key] = t.tex);
+    }
+    const matCache = {};
+    const mat = (key, t, o) => matCache[key] || (matCache[key] = new THREE.MeshPhongMaterial(Object.assign(
+      { map: t, specular: 0x000000, shininess: 0, flatShading: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.16 }, o || {})));
+    const px = (g, x, y, w_, h_, c) => { g.fillStyle = c; g.fillRect(x, y, w_, h_); };
+    const noise = (g, w_, h_, cols, seed, step = 1) => { for (let y = 0; y < h_; y += step) for (let x = 0; x < w_; x += step) px(g, x, y, step, step, cols[Math.floor(hash(x + seed, y * 3 + seed) * cols.length)]); };
+
+    // --- Texturas ---
+    const T = {
+      snow: () => tex('snow', 16, 16, (g) => { noise(g, 16, 16, ['#dfe8f2', '#e8eff7', '#d4dfeb', '#eef4f9'], 3, 2); px(g, 5, 7, 1, 1, '#ffffff'); px(g, 12, 2, 1, 1, '#ffffff'); }),
+      wood: () => tex('wood', 16, 16, (g) => { noise(g, 16, 16, ['#6b4426', '#734a2a', '#64401f'], 5); for (let y = 3; y < 16; y += 5) px(g, 0, y, 16, 1, '#4e2f19'); px(g, 3, 1, 2, 1, '#8a5a33'); px(g, 10, 8, 3, 1, '#8a5a33'); }),
+      bark: () => tex('bark', 8, 16, (g) => { noise(g, 8, 16, ['#4a2e1a', '#553520', '#3e2615'], 9); for (let x = 1; x < 8; x += 3) px(g, x, 0, 1, 16, '#2e1b10'); }),
+      logEnd: () => tex('logEnd', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#4a2e1a'); px(g, 1, 1, 6, 6, '#c9a27a'); px(g, 2, 2, 4, 4, '#b48a60'); px(g, 3, 3, 2, 2, '#8a5a33'); }),
+      woodpile: () => tex('woodpile', 20, 12, (g) => { px(g, 0, 0, 20, 12, '#2e1b10'); for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++) { const x = k * 4 - (r % 2) * 2 + 1, y = r * 4; if (x < 0 || x > 17) continue; px(g, x, y, 3, 3, '#c9a27a'); px(g, x + 1, y + 1, 1, 1, '#8a5a33'); } }),
+      iron: () => tex('iron', 8, 8, (g) => { noise(g, 8, 8, ['#3a3a42', '#34343c', '#40404a'], 2); px(g, 0, 0, 8, 1, '#55555f'); }),
+      stone: () => tex('stone', 8, 8, (g) => { noise(g, 8, 8, ['#6d6f78', '#62646d', '#5b6070', '#777a84'], 4); px(g, 1, 1, 2, 1, '#8a8d96'); }),
+      wellStone: () => tex('wellStone', 32, 8, (g) => { px(g, 0, 0, 32, 8, '#3c3835'); for (let r = 0; r < 2; r++) for (let x = -(r * 3); x < 32; x += 6) { px(g, x, r * 4, 5, 3, hash(x, r) < 0.5 ? '#6d665f' : '#5f5852'); px(g, x, r * 4, 5, 1, '#8d867f'); } }),
+      glass: () => tex('glass', 8, 8, (g) => { px(g, 0, 0, 8, 8, '#1a0f0a'); px(g, 1, 1, 6, 6, '#ffd27a'); px(g, 2, 2, 4, 3, '#fff3c0'); px(g, 4, 1, 1, 6, '#1a0f0a'); }),
+      ash: () => tex('ash', 8, 8, (g) => noise(g, 8, 8, ['#3a2a22', '#2a1e18', '#4a3a30'], 6)),
+      coals: () => tex('coals', 8, 8, (g) => noise(g, 8, 8, ['#2a0e0a', '#6a1a10', '#c03a1a', '#1a0806'], 8)),
+      white: () => tex('white', 8, 8, (g) => { noise(g, 8, 8, ['#f4f8fb', '#eaf1f8', '#ffffff', '#dde7f1'], 1); }),
+      dark: () => tex('dark', 4, 4, (g) => px(g, 0, 0, 4, 4, '#18181e')),
+      red: () => tex('red', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#b8322a'); px(g, 0, 0, 4, 1, '#d8483a'); }),
+      orange: () => tex('orange', 4, 4, (g) => px(g, 0, 0, 4, 4, '#e8923f')),
+      sign: () => tex('sign', 16, 6, (g) => { px(g, 0, 0, 16, 6, '#8b5a32'); px(g, 0, 0, 16, 1, '#a8703f'); px(g, 2, 3, 10, 1, '#4e2f19'); px(g, 14, 1, 1, 1, '#c9a227'); px(g, 14, 4, 1, 1, '#c9a227'); }),
+      // Capa de pino: punta nevada arriba, agujas verdes con franjas oscuras y borde nevado abajo
+      pine: (dark) => tex('pine' + dark, 32, 32, (g) => {
+        for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+          const n = hash(x + (dark ? 50 : 0), y);
+          let c = y % 7 === 6 ? (dark ? '#1b3529' : '#1f3d30') : n < 0.5 ? '#28503d' : '#2d5a44';
+          if (y < 8 && n < 0.75 - y * 0.08) c = n < 0.3 ? '#f4f8fb' : '#e2ebf3';    // nieve en lo alto
+          if (y > 25) c = y > 28 ? ((x + y) % 4 ? '#e4edf6' : '#c3d3e2') : '#1a3326'; // sombra y nieve en el borde
+          if (n > 0.97) c = '#3f7a5a';
+          px(g, x, y, 1, 1, c);
+        }
+      }),
+    };
+    const M = {
+      snow: () => mat('snow', T.snow(), { emissiveIntensity: 0.3 }),
+      wood: () => mat('wood', T.wood()),
+      bark: () => mat('bark', T.bark()),
+      logEnd: () => mat('logEnd', T.logEnd()),
+      iron: () => mat('iron', T.iron()),
+      stone: () => mat('stone', T.stone()),
+      white: () => mat('white', T.white(), { emissiveIntensity: 0.32 }),
+      dark: () => mat('dark', T.dark()),
+      red: () => mat('red', T.red()),
+      orange: () => mat('orange', T.orange(), { emissiveIntensity: 0.3 }),
+    };
+    // caja con la cara de arriba nevada (o con otro material arriba)
+    const topped = (side, top) => [side, side, top, side, side, side];
+    function add(geo, m, x, y, z, ry = 0, rx = 0, rz = 0) {
+      const me = new THREE.Mesh(geo, m);
+      me.position.set(x, y, z);
+      me.rotation.set(rx, ry, rz, 'YXZ');
+      group.add(me);
+      return me;
+    }
+    const B = (a, b, c) => new THREE.BoxGeometry(a, b, c);
+    const C = (rt, rb, h, seg = 8) => new THREE.CylinderGeometry(rt, rb, h, seg);
+
+    // Llamas: dos planos cruzados con un lienzo animado (se ven igual desde cualquier lado)
+    function flames(x, y, z, fw, fh, pal, seed, scale = 1) {
+      const ct = canvasTex(fw, fh);
+      const matF = new THREE.MeshBasicMaterial({ map: ct.tex, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, depthWrite: false });
+      const geo = new THREE.PlaneGeometry(fw * scale, fh * scale);
+      geo.translate(0, fh * scale / 2, 0);
+      for (const ry of [0, Math.PI / 2]) add(geo, matF, x, y, z, ry);
+      const fl = (g, cx, base, h, wd, cols) => {
+        for (let row = 0; row < h; row++) {
+          const k = row / h, half = Math.max(0, Math.round(wd * (1 - k * k)));
+          g.fillStyle = k < 0.3 ? cols[0] : k < 0.65 ? cols[1] : cols[2];
+          g.fillRect(cx - half, base - row, half * 2 + 1, 1);
+        }
+      };
+      w.anims.push((t) => {
+        const g = ct.g, f = Math.floor(t * 10 + seed), cx = Math.floor(fw / 2), base = fh - 1;
+        g.clearRect(0, 0, fw, fh);
+        fl(g, cx - 3, base, Math.round(fh * 0.45) + (f % 3), 2, pal);
+        fl(g, cx + 3, base, Math.round(fh * 0.4) + ((f + 1) % 3), 2, pal);
+        fl(g, cx, base, Math.round(fh * 0.65) + ((f + 2) % 3), 3, pal);
+        g.fillStyle = pal[3]; g.fillRect(cx, base - 4, 1, Math.max(1, Math.floor(fh * 0.25)));
+        for (let k = 0; k < 4; k++) {
+          const p = (t * 0.7 + k * 0.23 + seed * 0.1) % 1;
+          if (p < 0.85) { g.fillStyle = p < 0.4 ? pal[3] : pal[1]; g.fillRect(Math.round(cx + Math.sin(t * 3 + k * 2) * 4 * p + (k - 2) * 2), Math.round(base - fh * 0.35 - p * fh * 0.6), 1, 1); }
+        }
+        ct.tex.needsUpdate = true;
+      });
+    }
+    const FIRE = ['#d9622e', '#e8923f', '#f0c46a', '#f7e4b4'];
+    const RED_FIRE = ['#9a1a1a', '#e0402a', '#ff9a5a', '#ffe0b0'];
+
+    const MODELS = {
+      lamp(m) {
+        const { x, z } = m;
+        add(B(5, 3, 5), M.iron(), x, 1.5, z);
+        add(B(2, 22, 2), M.iron(), x, 14, z);
+        add(B(7, 2, 2), M.iron(), x, 25.5, z);
+        const glassMat = new THREE.MeshPhongMaterial({ map: T.glass(), specular: 0, shininess: 0, flatShading: true, emissive: 0xffffff, emissiveMap: T.glass(), emissiveIntensity: 0.95 });
+        (w.flick = w.flick || []).push({ mat: glassMat, base: 0.95, seed: x * 0.13 });
+        add(B(5, 7, 5), glassMat, x, 30, z);
+        add(B(7, 1.5, 7), topped(M.iron(), M.snow()), x, 34.2, z);
+        add(B(2, 2, 2), M.iron(), x, 36, z);
+      },
+      campfire(m) {
+        const { x, z } = m;
+        const ash = new THREE.MeshPhongMaterial({ map: T.ash(), specular: 0, shininess: 0 });
+        add(C(9, 10, 0.6, 12), ash, x, 0.3, z);
+        for (let k = 0; k < 9; k++) {
+          const a = (k / 9) * Math.PI * 2;
+          add(B(4, 3, 3), topped(M.stone(), M.snow()), x + Math.cos(a) * 10, 1.5, z + Math.sin(a) * 10, -a);
+        }
+        add(B(13, 3, 3), M.bark(), x, 1.8, z, 0.6);
+        add(B(13, 3, 3), M.bark(), x, 2.4, z, -0.6);
+        for (let k = 0; k < 3; k++) add(B(1.6, 9, 1.6), M.bark(), x + Math.cos(k * 2.1) * 2.5, 4.2, z + Math.sin(k * 2.1) * 2.5, k * 2.1, 0.35);
+        add(C(3.5, 4, 0.5, 8), new THREE.MeshBasicMaterial({ map: T.coals() }), x, 1.2, z);
+        flames(x, 1.5, z, 24, 30, FIRE, 0);
+      },
+      log(m) {
+        const { x, z, len } = m;
+        const lg = add(C(2.6, 2.6, len, 8), [M.bark(), M.logEnd(), M.logEnd()], x, 2.6, z, 0, 0, Math.PI / 2);
+        void lg;
+        add(B(len - 2, 0.8, 3), M.snow(), x, 5.2, z);
+      },
+      bench(m) {
+        const { x, z } = m;
+        for (const s of [-1, 1]) {
+          add(B(2, 4, 4), M.wood(), x + s * 8.5, 2, z);
+          add(B(1.5, 7, 1.5), M.wood(), x + s * 8.5, 7.5, z - 2.6);
+        }
+        add(B(22, 2, 6), topped(M.wood(), M.snow()), x, 5, z);
+        add(B(22, 4, 1.5), topped(M.wood(), M.snow()), x, 11, z - 2.6);
+      },
+      snowman(m) {
+        const { x, z } = m;
+        const ball = (r, y) => add(new THREE.IcosahedronGeometry(r, 1), M.white(), x, y, z);
+        ball(6, 5.6); ball(4.4, 13.4); ball(3.4, 19.8);
+        add(B(1, 1, 1), M.dark(), x - 1.3, 20.6, z + 3);
+        add(B(1, 1, 1), M.dark(), x + 1.3, 20.6, z + 3);
+        add(new THREE.ConeGeometry(0.8, 4, 6), M.orange(), x, 19.6, z + 4.6, 0, Math.PI / 2);
+        for (const y of [14.5, 12]) add(B(1, 1, 1), M.dark(), x, y, z + 4.2);
+        add(new THREE.TorusGeometry(3.4, 1, 4, 10), M.red(), x, 16.8, z, 0, Math.PI / 2);
+        add(B(2, 4, 1), M.red(), x + 2, 14.5, z + 3.4);
+        add(C(3.6, 3.6, 0.8, 10), M.dark(), x, 22.8, z);
+        add(C(2.5, 2.5, 4.5, 10), M.dark(), x, 25.4, z);
+        add(C(2.6, 2.6, 1, 10), M.red(), x, 23.7, z);
+        for (const s of [-1, 1]) add(B(7, 0.8, 0.8), M.bark(), x + s * 7, 15, z, 0, 0, s * 0.45);
+      },
+      well(m) {
+        const { x, z } = m;
+        const ring = add(C(10, 10.5, 7, 12), [mat('wellStone', T.wellStone()), M.snow(), M.dark()], x, 3.5, z);
+        void ring;
+        add(C(7.5, 7.5, 0.4, 12), new THREE.MeshPhongMaterial({ color: 0x1e2a3a, specular: 0x334466, shininess: 30 }), x, 7.1, z);
+        add(B(4, 0.3, 1.4), new THREE.MeshPhongMaterial({ color: 0x7fa6c4 }), x - 2, 7.3, z);
+        for (const s of [-1, 1]) add(B(2, 20, 2), M.wood(), x + s * 9.5, 15, z);
+        for (const s of [-1, 1]) add(B(14, 1.6, 18), topped(M.wood(), M.snow()), x + s * 6.2, 28.5, z, 0, 0, -s * 0.5);
+        add(B(26, 1, 2), M.snow(), x, 32, z);
+        add(C(1.4, 1.4, 17, 8), M.bark(), x, 21, z, 0, 0, Math.PI / 2);
+        add(B(0.5, 6, 0.5), mat('rope', tex('rope', 2, 2, (g) => px(g, 0, 0, 2, 2, '#9a8a6a'))), x, 17.5, z);
+        add(C(2, 1.7, 3, 8), M.wood(), x, 13, z);
+      },
+      woodpile(m) {
+        const { x, z } = m;
+        const front = mat('woodpile', T.woodpile());
+        add(B(20, 12, 8), [M.bark(), M.bark(), M.snow(), M.bark(), front, front], x, 6, z);
+        add(B(21, 2, 9), M.snow(), x, 13, z);
+      },
+      signpost(m) {
+        const { x, z } = m;
+        add(B(2, 21, 2), M.wood(), x, 10.5, z);
+        const sm = mat('sign', T.sign());
+        add(B(16, 6, 1.5), topped(sm, M.snow()), x - 3, 17, z);
+        add(B(10, 5, 1.2), topped(sm, M.snow()), x + 2, 9, z);
+        add(B(3, 3, 1.5), sm, x - 12, 17, z, 0, 0, Math.PI / 4);
+      },
+      brazier(m) {
+        const { x, z } = m;
+        add(B(9, 2, 9), M.iron(), x, 1, z);
+        add(C(1.2, 1.4, 9, 6), M.iron(), x, 6.5, z);
+        add(C(6.5, 4, 4, 10), [M.iron(), new THREE.MeshBasicMaterial({ map: T.coals() }), M.iron()], x, 12, z);
+        add(new THREE.TorusGeometry(6.4, 0.6, 4, 12), M.snow(), x, 14, z, 0, Math.PI / 2);
+        flames(x, 14, z, 20, 26, RED_FIRE, m.seed || 0);
+      },
+    };
+
+    // --- Árboles con instancias ---
+    const trees = objs.filter((o) => o.m3d.kind === 'tree').map((o) => o.m3d);
+    if (trees.length) {
+      const cone = new THREE.ConeGeometry(1, 1, 7, 1, false);
+      cone.translate(0, 0.5, 0);
+      const trunk = new THREE.BoxGeometry(1, 1, 1);
+      trunk.translate(0, 0.5, 0);
+      const layers = { false: [], true: [] }, trunks = [];
+      for (const t of trees) {
+        const h = t.h, nL = h > 34 ? 4 : 3, tw = Math.max(5, Math.round(h * 0.4)), lh = Math.round((h - 4) / nL) + 5;
+        trunks.push([t.x, 0, t.z, 3, 6, 3, 0]);
+        for (let L = 0; L < nL; L++) {
+          const base = 4 + L * ((h - 5 - lh) / Math.max(1, nL - 1));
+          const rad = tw * (0.45 + 0.6 * (nL - L) / nL) + 1;
+          layers[!!t.dark].push([t.x, base, t.z, rad, lh + 3, rad, hash(t.x, t.z + L) * Math.PI]);
+        }
+      }
+      const inst = (geo, material, list) => {
+        const im = new THREE.InstancedMesh(geo, material, list.length);
+        const mx = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+        list.forEach(([x, y, z, sx, sy, sz, ry], i) => {
+          q.setFromEuler(e.set(0, ry, 0));
+          mx.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(sx, sy, sz));
+          im.setMatrixAt(i, mx);
+        });
+        im.instanceMatrix.needsUpdate = true;
+        group.add(im);
+      };
+      inst(trunk, M.bark(), trunks);
+      for (const dk of [false, true]) if (layers[dk].length) inst(cone, mat('pine' + dk, T.pine(dk), { emissiveIntensity: 0.14 }), layers[dk]);
+    }
+
+    for (const o of objs) if (o.m3d.kind !== 'tree' && MODELS[o.m3d.kind]) MODELS[o.m3d.kind](o.m3d);
+    return group;
   }
 
   // Mausoleo de la mazmorra: un bloque de piedra azulada (como el arco de la puerta) metido en el bosque,
@@ -727,6 +962,8 @@
     shell.visible = rise > 0.06;
     if (w.facade && w.facade.smoke) w.facade.smoke(t, rise);
     if (w.crypt) { w.crypt.scale.y = Math.max(0.02, rise); w.crypt.visible = rise > 0.06; }
+    if (w.models) { w.models.scale.y = Math.max(0.02, rise); w.models.visible = rise > 0.06; }
+    for (const F of w.flick || []) F.mat.emissiveIntensity = F.base * (1 + 0.12 * Math.sin(t * 9 + F.seed) + 0.08 * Math.sin(t * 15.3 + F.seed * 2));
     w.blobs.visible = k > 0.6;
 
     // Cámara: sigue al jugador con suavizado
