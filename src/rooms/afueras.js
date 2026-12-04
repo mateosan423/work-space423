@@ -22,7 +22,9 @@
   const PATHS = [
     [[FW - 4, DCY], [10 * T, DCY + 2], [16 * T, 12.2 * T], [18 * T, 9 * T], [18.4 * T, 6 * T]],
     [[16 * T, 12.2 * T], [21 * T, 14.5 * T], [25 * T, 15.4 * T]],
+    [[21 * T, 14.5 * T], [27 * T, 12.4 * T], [MW * T + 4, 11.5 * T]],     // hacia el este: la costa
   ];
+  const EAST_Y = Math.round(11.5 * T);                                     // salida a la costa (borde derecho)
   const PATH_W = 15;
 
   // Elementos del escenario (x, y = base / pies)
@@ -36,7 +38,7 @@
   // Puerta de la mazmorra con la cabeza del demonio, al final del camino del norte (pie de la puerta)
   const GATE = { x: Math.round(18.4 * T), y: 6 * T + 2 };
   const BRAZIERS = [{ x: GATE.x - 47, y: GATE.y + 4 }, { x: GATE.x + 47, y: GATE.y + 4 }];
-  const LAMPS = [[7, 13.4], [13.5, 10.4], [16, 8.4], [21, 8.2], [21, 13], [28.5, 17.6]].map(([x, y]) => ({ x: Math.round(x * T), y: Math.round(y * T) }));
+  const LAMPS = [[7, 13.4], [13.5, 10.4], [16, 8.4], [21, 8.2], [21, 13], [28.5, 17.6], [31, 10.5]].map(([x, y]) => ({ x: Math.round(x * T), y: Math.round(y * T) }));
 
   function hash(x, y) {
     let h = (x * 374761393 + y * 668265263) | 0;
@@ -239,7 +241,13 @@
     room.spawns = {
       desdeTaberna: { x: FW + 14, y: DCY + 4, dir: 'right' },
       desdeMazmorra: { x: GATE.x, y: GATE.y + 16, dir: 'down' },
+      desdeCosta: { x: WW - T - 12, y: EAST_Y + 4, dir: 'left' },
     };
+
+    // --- Salida al este: el camino ancho del bosque que baja a la costa ---
+    for (let ty = Math.floor((EAST_Y - 18) / T); ty <= Math.floor((EAST_Y + 18) / T); ty++) room.open(MW - 1, ty);
+    room.exit(WW - 5, EAST_Y - 18, 5, 36, 'costa', 'desdeAfueras');
+    room.interact('Camino a la costa', '', WW - T, EAST_Y, 20, 'costa:desdeAfueras');
 
     const gateWatch = { p: null };  // el jugador, para que la puerta de la mazmorra se abra al acercarse
 
@@ -496,7 +504,7 @@
           rect(g, x + 7, y - 10, 2, 3, OL);
         },
       });
-      room.interact('Poste indicador', '«der Wegweiser» = el poste indicador.\n«Zum Kerker» (hacia la mazmorra) señala el camino del norte.\n«der Kerker» = la mazmorra.', x, y - 2, 18);
+      room.interact('Poste indicador', '«der Wegweiser» = el poste indicador.\n«Zum Kerker» (hacia la mazmorra) señala el camino del norte.\n«Zum Strand» (hacia la playa) señala el camino del este.\n«der Kerker» = la mazmorra · «der Strand» = la playa.', x, y - 2, 18);
     }
 
     // --- Puerta de la mazmorra: arco de piedra con la cabeza del demonio clavada encima ---
@@ -543,7 +551,10 @@
       if (Math.abs(x - GATE.x) < 54) continue;
       addTree(x, 1.2 * T + r() * 10, 30 + Math.floor(r() * 14));
     }
-    for (let y = 2.4 * T; y < WH; y += 11 + Math.floor(r() * 6)) addTree(WW - 6 - r() * 10, y, 30 + Math.floor(r() * 14)); // borde derecho
+    for (let y = 2.4 * T; y < WH; y += 11 + Math.floor(r() * 6)) {                                                       // borde derecho
+      if (Math.abs(y - EAST_Y) < 30) continue;                              // hueco para el camino de la costa
+      addTree(WW - 6 - r() * 10, y, 30 + Math.floor(r() * 14));
+    }
     for (let x = FW + 4; x < WW - 10; x += 11 + Math.floor(r() * 7)) addTree(x, WH - 4 + r() * 8, 32 + Math.floor(r() * 12)); // borde de abajo
     let tries = 0;
     let inner = 0;
@@ -615,6 +626,8 @@
     room.w3d = {
       FW, DY0, DY1, DCY,
       prints,
+      // árboles de decoración fuera del mapa: no en la taberna ni tapando el camino de la costa
+      ringOk: (x, z) => x >= FW - 20 && !(x > WW - 10 && Math.abs(z - EAST_Y) < 44),
       camZones: [{ x: GATE.x, z: GATE.y + 30, r: 110, pitch: 0.42, lift: 34 }],  // ver entera la puerta del demonio
       crypt: { x: GATE.x, z0: GATE.y - 76, z1: GATE.y - 2, w: 78, h: 44 },          // mausoleo detrás de la puerta
       pine,

@@ -146,6 +146,9 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
+  // Altura del suelo bajo un modelo (m.gy la fija a mano; si no, la de la sala; 0 en las salas planas)
+  const groundY = (d, m) => (m.gy !== undefined ? m.gy : d && d.heightAt ? d.heightAt(m.x, m.z) : 0);
+
   // ---------------------------------------------------------------------------
   // Construir la escena a partir de la sala 2D
   // ---------------------------------------------------------------------------
@@ -172,17 +175,23 @@
     // Suelo: la textura del mapa 2D (fuera se redibuja para las huellas; dentro, para las puertas animadas)
     const gr = canvasTex(W, H);
     gr.g.drawImage(room.staticCanvas, 0, 0);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshPhongMaterial({ map: gr.tex, specular: 0x000000, shininess: 0 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(W / 2, 0, H / 2);
-    scene.add(ground);
+    if (d.terrain) {
+      // Terreno con alturas (la costa): bosque arriba, escalera, acantilado, playa y mar
+      w.terrain = buildTerrain(room, d, gr.tex, w);
+      scene.add(w.terrain.group);
+    } else {
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshPhongMaterial({ map: gr.tex, specular: 0x000000, shininess: 0 }));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(W / 2, 0, H / 2);
+      scene.add(ground);
+    }
     w.ground = { ...gr, lastDraw: -1, count: -1 };
 
     // Interior: paredes de verdad (fondo con sus puertas, laterales y un murete delante)
     if (indoor) w.walls = buildWalls(room, d);
 
     // Nieve alrededor del mapa (hasta perderse en la niebla)
-    if (!indoor) {
+    if (!indoor && !d.terrain) {
       const { g, tex } = canvasTex(64, 64);
       for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
         const n = hash(x, y);
@@ -236,7 +245,7 @@
       for (let i = 0; i < 260; i++) {
         const x = -260 + r() * (W + 520), z = -300 + r() * (H + 520);
         const inside = x > -6 && x < W + 6 && z > -6 && z < H + 6;
-        if (inside || x < d.FW - 20) continue; // el lado izquierdo es la taberna
+        if (inside || (d.ringOk ? !d.ringOk(x, z) : x < d.FW - 20)) continue; // fuera: el lado izquierdo es la taberna
         ring.push({ m3d: { kind: 'tree', x: Math.round(x), z: Math.round(z), h: 30 + Math.floor(r() * 18), dark: r() < 0.5 } });
       }
       modelObjs.push(...ring);
@@ -250,7 +259,7 @@
         const m = o.m3d;
         if (m.blob === 0) continue;
         const rr = m.blob || (m.kind === 'tree' ? Math.max(5, m.h * 0.36) : 8);
-        addBlob(blobs, m.x, m.z, rr, rr * 0.8);
+        addBlob(blobs, m.x, m.z, rr, rr * 0.8).position.y += groundY(d, m);
       }
     }
 
@@ -264,7 +273,7 @@
     }
 
     // Fachada de la taberna: pared de troncos con ventanas iluminadas, puerta y tejado nevado
-    if (!indoor) {
+    if (!indoor && d.windows) {
       w.facade = buildFacade(d, H);
       scene.add(w.facade.group);
     }
@@ -294,7 +303,7 @@
       const pos = new Float32Array(N * 3), vel = new Float32Array(N), ph = new Float32Array(N);
       for (let i = 0; i < N; i++) {
         pos[i * 3] = (Math.random() - 0.5) * 600;
-        pos[i * 3 + 1] = Math.random() * 200;
+        pos[i * 3 + 1] = Math.random() * 200 - (d.terrain ? d.terrain.DROP : 0);
         pos[i * 3 + 2] = (Math.random() - 0.5) * 600;
         vel[i] = 10 + Math.random() * 16;
         ph[i] = Math.random() * 6;
@@ -617,7 +626,7 @@
     // --- Animación ---
     const st = { phase: 0, amp: 0, run: 0, yaw: 0, init: false };
     const lerpAng = (a, b, k) => { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; };
-    function update(player, dt, t, appear) {
+    function update(player, dt, t, appear, gy = 0) {
       dt = Math.min(0.05, dt);
       const running = player.moving && G.Input.running && G.Input.running();
       st.amp += ((player.moving ? 1 : 0) - st.amp) * Math.min(1, dt * 10);
@@ -632,7 +641,7 @@
       if (!st.init) { st.yaw = target; st.init = true; }
       st.yaw = lerpAng(st.yaw, target, Math.min(1, dt * 12));
       root.rotation.y = st.yaw;
-      root.position.set(player.x, 0, player.y);
+      root.position.set(player.x, gy, player.y);
       body.scale.set(0.9, 0.9 * appear, 0.9);
 
       const s = Math.sin(p), c = Math.cos(p);
@@ -924,6 +933,64 @@
         flames(x, 14, z, 20, 26, RED_FIRE, m.seed || 0);
       },
 
+      // ---- Costa ----
+      // Roca: poliedro achatado de piedra azulada, con nieve encima si está cerca del bosque
+      rock(m) {
+        const { x, z, r: rr = 6, seed = 0 } = m;
+        const rockM = mat('rock', tex('rock', 8, 8, (g) => { noise(g, 8, 8, ['#5b6070', '#646a7a', '#50556a', '#6d7384'], 41); px(g, 1, 1, 2, 1, '#8a90a0'); }));
+        const sy = 0.6 + hash(seed, 1) * 0.3;
+        const me = add(new THREE.DodecahedronGeometry(rr, 0), rockM, x, rr * sy * 0.55, z, seed * 1.3, 0.2);
+        me.scale.set(1, sy, 0.85);
+        if (m.snow) {
+          const cap = add(new THREE.DodecahedronGeometry(rr * 0.82, 0), M.white(), x - rr * 0.08, rr * sy * 1.05, z, seed * 1.3);
+          cap.scale.set(1, 0.28, 0.8);
+        }
+        const s2 = add(new THREE.DodecahedronGeometry(rr * 0.45, 0), rockM, x + rr * 0.95, rr * 0.18, z + rr * 0.35, seed);
+        s2.scale.set(1, 0.7, 1);
+      },
+      // Barca de remos varada, un poco ladeada sobre la arena, con nieve dentro
+      boat(m) {
+        const { x, z, ry = 0 } = m;
+        const bg = new THREE.Group();
+        bg.position.set(x, 0, z);
+        bg.rotation.set(0.04, ry, 0.1, 'YXZ');
+        group.add(bg);
+        const put = (geo, mm, px_, py, pz, rx = 0, ryy = 0, rz = 0) => { const me = new THREE.Mesh(geo, mm); me.position.set(px_, py, pz); me.rotation.set(rx, ryy, rz, 'YXZ'); bg.add(me); return me; };
+        const hull = mat('hull', tex('hull', 16, 8, (g) => { noise(g, 16, 8, ['#6b4426', '#5f3c22', '#734a2a'], 43); px(g, 0, 2, 16, 1, '#4e2f19'); px(g, 0, 5, 16, 1, '#4e2f19'); px(g, 0, 0, 16, 1, '#9a2a22'); }));
+        put(B(30, 2, 8), hull, 0, 1.4, 0);
+        put(B(34, 6, 1.4), hull, 0, 4.6, 4.6, 0.35);
+        put(B(34, 6, 1.4), hull, 0, 4.6, -4.6, -0.35);
+        put(B(7.4, 6, 1.4), hull, 19.6, 4.6, 2.5, 0.2, 0.74);
+        put(B(7.4, 6, 1.4), hull, 19.6, 4.6, -2.5, -0.2, -0.74);
+        put(B(1.4, 6, 10), hull, -17, 4.6, 0);
+        put(B(36, 1, 1.6), M.woodDark(), 0, 7.8, 5.6);
+        put(B(36, 1, 1.6), M.woodDark(), 0, 7.8, -5.6);
+        put(B(2, 1, 10.5), M.woodTop(), -6, 6, 0);
+        put(B(2, 1, 10.5), M.woodTop(), 6, 6, 0);
+        put(B(22, 0.6, 6.5), M.snow(), 0, 2.7, 0);
+        // remos apoyados dentro
+        put(B(28, 0.8, 1.1), M.wood(), -1, 6.9, 2.2, 0, 0.1);
+        put(B(6, 0.5, 2.6), M.wood(), 12.6, 6.9, 0.8, 0, 0.1);
+      },
+      // Muelle de tablas sobre pilotes; m.h = altura de la tarima sobre la arena
+      pier(m) {
+        const { x0, x1, z0, z1, h } = m;
+        const len = x1 - x0, wd = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+        const plank = mat('plank', tex('plank', 4, 16, (g) => { noise(g, 4, 16, ['#7a5530', '#83603a', '#704c2a'], 47); px(g, 3, 0, 1, 16, '#4a3018'); px(g, 1, 5, 1, 2, '#5a3a20'); }));
+        let k = 0;
+        for (let x = x0; x < x1; x += 4, k++) {
+          const top = hash(k, 51) < 0.12 ? M.snow() : plank;
+          add(B(3.6, 1.2, wd), [plank, plank, top, plank, plank, plank], x + 2, h - 0.6 + (hash(k, 52) - 0.5) * 0.3, cz, 0, 0, (hash(k, 53) - 0.5) * 0.04);
+        }
+        for (const s of [-1, 1]) add(B(len, 1.6, 1.6), M.woodDark(), cx, h - 2, cz + s * (wd / 2 - 2));
+        for (let x = x0 + 4; x <= x1; x += 22) for (const s of [-1, 1]) {
+          add(C(1.3, 1.5, h + 12, 6), M.bark(), x, (h + 2 - 10) / 2 + 0.5, cz + s * (wd / 2 - 0.5));
+          add(C(1.5, 1.5, 0.8, 6), M.snow(), x, h + 2.6, cz + s * (wd / 2 - 0.5));
+        }
+        // escalerilla al final del muelle
+        for (let y = -6; y < h; y += 2.5) add(B(1, 0.6, 7), M.iron(), x1 + 1, y, cz);
+      },
+
       // ---- Mazmorra ----
       // Atril de escritura: pedestal de piedra, tablero inclinado, libro abierto con letras que brillan,
       // tintero con pluma y dos velas
@@ -1199,11 +1266,12 @@
       const layers = { false: [], true: [] }, trunks = [];
       for (const t of trees) {
         const h = t.h, nL = h > 34 ? 4 : 3, tw = Math.max(5, Math.round(h * 0.4)), lh = Math.round((h - 4) / nL) + 5;
-        trunks.push([t.x, 0, t.z, 3, 6, 3, 0]);
+        const gy = groundY(w.room.w3d, t);
+        trunks.push([t.x, gy, t.z, 3, 6, 3, 0]);
         for (let L = 0; L < nL; L++) {
           const base = 4 + L * ((h - 5 - lh) / Math.max(1, nL - 1));
           const rad = tw * (0.45 + 0.6 * (nL - L) / nL) + 1;
-          layers[!!t.dark].push([t.x, base, t.z, rad, lh + 3, rad, hash(t.x, t.z + L) * Math.PI]);
+          layers[!!t.dark].push([t.x, base + gy, t.z, rad, lh + 3, rad, hash(t.x, t.z + L) * Math.PI]);
         }
       }
       const inst = (geo, material, list) => {
@@ -1221,8 +1289,273 @@
       for (const dk of [false, true]) if (layers[dk].length) inst(cone, mat('pine' + dk, T.pine(dk), { emissiveIntensity: 0.14 }), layers[dk]);
     }
 
-    for (const o of objs) if (o.m3d.kind !== 'tree' && MODELS[o.m3d.kind]) MODELS[o.m3d.kind](o.m3d);
+    for (const o of objs) {
+      if (o.m3d.kind === 'tree' || !MODELS[o.m3d.kind]) continue;
+      const n0 = group.children.length;
+      MODELS[o.m3d.kind](o.m3d);
+      const gy = groundY(w.room.w3d, o.m3d);     // salas con alturas: cada modelo se apoya en su suelo
+      if (gy) for (let i = n0; i < group.children.length; i++) group.children[i].position.y += gy;
+    }
     return group;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Terreno con alturas (la costa). d.terrain = { CX, CE, SZ0, SZ1, WALL, DROP, N, SD, stepTop, S0, shore, sea }
+  // Bosque arriba (y = 0), escalera tallada en el acantilado entre dos muretes, pared de roca que sigue
+  // hasta la niebla, playa abajo (y = -DROP) y el mar: olas de verdad, espuma que va y viene en la orilla,
+  // la luna baja en el horizonte y su reflejo brillando sobre el agua.
+  // ---------------------------------------------------------------------------
+  function buildTerrain(room, d, gtex, w) {
+    const group = new THREE.Group();
+    const W = room.pw, H = room.ph, tr = d.terrain, DROP = tr.DROP, BIG = 1300, SEA = tr.sea;
+    const phong = (o) => new THREE.MeshPhongMaterial(Object.assign({ specular: 0x000000, shininess: 0 }, o));
+    const lit = (tex, ei, o) => phong(Object.assign({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: ei, flatShading: true }, o || {}));
+    const fill = (g, x, y, w_, h_, c) => { g.fillStyle = c; g.fillRect(x, y, w_, h_); };
+    const noise = (g, s, cols, seed, step = 1) => { for (let y = 0; y < s; y += step) for (let x = 0; x < s; x += step) fill(g, x, y, step, step, cols[Math.floor(hash(x + seed, y * 3 + seed) * cols.length)]); };
+    function tile(size, paint) {
+      const { g, tex } = canvasTex(size, size);
+      paint(g, size);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // Trozo de suelo plano: con la parte del mapa 2D que le toca, o con una textura repetida (rep = px por baldosa)
+    const gmat = phong({ map: gtex });
+    function piece(x0, z0, x1, z1, y, material = gmat, rep = 0) {
+      const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0);
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        const u = uv.getX(i), v = uv.getY(i);
+        if (rep) uv.setXY(i, (x0 + u * (x1 - x0)) / rep, (z0 + (1 - v) * (z1 - z0)) / -rep);
+        else uv.setXY(i, (x0 + u * (x1 - x0)) / W, 1 - (z0 + (1 - v) * (z1 - z0)) / H);
+      }
+      const m = new THREE.Mesh(geo, material);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+      group.add(m);
+      return m;
+    }
+    // Caja con la textura repetida a escala (ts = px por baldosa); mats en el orden de three: +x −x +y −y +z −z
+    function box(x0, x1, y0, y1, z0, z1, mats, ts = 16) {
+      const sx = x1 - x0, sy = y1 - y0, sz = z1 - z0;
+      const geo = new THREE.BoxGeometry(sx, sy, sz);
+      const uv = geo.attributes.uv, dims = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]];
+      for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * dims[f][0] / ts, uv.getY(i) * dims[f][1] / ts); }
+      const m = new THREE.Mesh(geo, mats);
+      m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+      group.add(m);
+      return m;
+    }
+
+    // --- Texturas ---
+    const snowT = tile(64, (g) => {
+      for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
+        const n = hash(x, y);
+        fill(g, x, y, 2, 2, n < 0.33 ? '#cdd9e6' : n < 0.66 ? '#d3dfeb' : '#c7d4e2');
+        if (n > 0.97) fill(g, x, y, 1, 1, '#f2f7fc');
+      }
+    });
+    const sandT = tile(64, (g) => {
+      for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
+        const n = hash(x + 11, y + 5);
+        fill(g, x, y, 2, 2, n < 0.33 ? '#a8a092' : n < 0.66 ? '#aea697' : '#a29a8d');
+        if (n > 0.96) fill(g, x, y, 1, 1, '#c4ccd8');
+      }
+    });
+    // Roca natural: losas irregulares de tamaños distintos, vetas y nieve metida en las grietas
+    const cliffT = tile(32, (g) => {
+      fill(g, 0, 0, 32, 32, '#262a35');
+      for (let k = 0; k < 26; k++) {
+        const x = Math.floor(hash(k, 61) * 32) - 4, y = Math.floor(hash(k, 62) * 32) - 2;
+        const w_ = 5 + Math.floor(hash(k, 63) * 9), h_ = 3 + Math.floor(hash(k, 64) * 5);
+        const c = ['#4a4f5e', '#545a6a', '#434857', '#5c6273', '#3d4250'][Math.floor(hash(k, 65) * 5)];
+        for (const ox of [-32, 0, 32]) for (const oy of [-32, 0, 32]) {   // repetido para que encaje en los bordes
+          fill(g, x + ox, y + oy, w_, h_, c);
+          fill(g, x + ox, y + oy, w_, 1, '#6d7384');
+          fill(g, x + ox, y + oy + h_ - 1, w_, 1, '#2e323e');
+          if (hash(k, 66) < 0.3) fill(g, x + ox + 1, y + oy - 1, w_ - 2, 1, '#dfe8f2');
+        }
+      }
+      for (let k = 0; k < 6; k++) fill(g, Math.floor(hash(k, 7) * 30), Math.floor(hash(k, 8) * 30), 1, 2, '#22252f');
+    });
+    const wallT = tile(16, (g) => {
+      fill(g, 0, 0, 16, 16, '#3a3e4a');
+      for (let r = 0; r < 4; r++) for (let x = -(r % 2) * 4; x < 16; x += 8) {
+        fill(g, x + 1, r * 4 + 1, 6, 3, ['#6d717e', '#636774', '#757986'][Math.floor(hash(x + 1, r + 2) * 3)]);
+        fill(g, x + 1, r * 4 + 1, 6, 1, '#888c99');
+      }
+    });
+    const stepT = tile(16, (g) => {
+      noise(g, 16, ['#7a7f8c', '#727784', '#838895'], 21);
+      fill(g, 0, 0, 16, 2, '#9aa0ad');
+      for (let k = 0; k < 9; k++) fill(g, Math.floor(hash(k, 3) * 16), 4 + Math.floor(hash(k, 5) * 12), 2, 1, '#e8eff7');   // nieve pisada
+    });
+    const snowM = lit(snowT, 0.3), wallM = lit(wallT, 0.2), stepM = lit(stepT, 0.22), cliffM = lit(cliffT, 0.2);
+    const capM = lit(tile(8, (g) => noise(g, 8, ['#e8eff7', '#f4f8fb', '#dfe8f2'], 2)), 0.32);
+
+    // --- Suelo del mapa (la textura 2D, con las huellas) ---
+    piece(0, 0, tr.CX, H, 0);
+    piece(tr.CX, 0, tr.CE, tr.SZ0, 0);
+    piece(tr.CX, tr.SZ1, tr.CE, H, 0);
+    piece(tr.CE, 0, W, H, -DROP);
+    // Fuera del mapa: nieve arriba, arena abajo (hasta el agua)
+    const outSnow = phong({ map: snowT }), outSand = phong({ map: sandT });
+    piece(-BIG, -BIG, 6, H + BIG, -0.4, outSnow, 64);
+    piece(0, -BIG, tr.CE, 6, -0.4, outSnow, 64);
+    piece(0, H - 6, tr.CE, H + BIG, -0.4, outSnow, 64);
+    piece(tr.CE, -BIG, SEA, 6, -DROP - 0.4, outSand, 64);
+    piece(tr.CE, H - 6, SEA, H + BIG, -DROP - 0.4, outSand, 64);
+
+    // --- Escalera: escalones de piedra con nieve pisada ---
+    for (let i = 0; i < tr.N; i++) {
+      const x0 = tr.CX + i * tr.SD;
+      box(x0, x0 + tr.SD, -DROP - 1, tr.stepTop(i), tr.SZ0, tr.SZ1, [wallM, wallM, stepM, wallM, wallM, wallM]);
+      box(x0 + 0.5, x0 + 2, tr.stepTop(i), tr.stepTop(i) + 0.4, tr.SZ0 + tr.WALL, tr.SZ1 - tr.WALL, capM);    // nieve al fondo del escalón
+    }
+    // Muretes a los lados (la roca cortada) con su albardilla nevada
+    for (const [za, zb] of [[tr.SZ0, tr.SZ0 + tr.WALL], [tr.SZ1 - tr.WALL, tr.SZ1]]) {
+      box(tr.CX - 2, tr.CE + 3, -DROP - 1, 5, za, zb, [wallM, wallM, snowM, wallM, wallM, wallM]);
+      box(tr.CX - 2.5, tr.CE + 3.5, 5, 6.4, za - 0.5, zb + 0.5, capM);
+      for (let k = 0; k < 3; k++) {                                    // pilares en el murete
+        const px_ = tr.CX + 4 + k * ((tr.CE - tr.CX) / 2 - 2);
+        box(px_ - 2.5, px_ + 2.5, 5, 9, za - 1, zb + 1, [wallM, wallM, capM, wallM, wallM, wallM]);
+      }
+    }
+
+    // --- Acantilado: pared de roca irregular a lo largo de toda la costa ---
+    const cliff = (zA, zB) => {
+      let z = zA, k = 0;
+      while (z < zB) {
+        const far = z < -H || z > 2 * H;
+        const L = Math.min(zB - z, far ? 40 : 12 + hash(k, 1) * 12);
+        const j = (hash(k, 2) - 0.5) * 7, top = hash(k, 3) * 3;
+        const sides = [cliffM, cliffM, snowM, cliffM, cliffM, cliffM];
+        box(tr.CE - 12 + j, tr.CE + 1 + j + hash(k, 4) * 2, -DROP - 1, top, z, z + L, sides, 32);
+        // contrafuertes de roca al pie, de alturas distintas: el perfil queda escarpado
+        if (!far && hash(k, 8) < 0.65) {
+          const bz = z + L * hash(k, 9) * 0.5, bl = 5 + hash(k, 10) * 9, bh = -DROP * (0.35 + hash(k, 11) * 0.4);
+          box(tr.CE - 4, tr.CE + 4 + hash(k, 12) * 1.5, -DROP - 1, bh, bz, Math.min(zB, bz + bl), sides, 32);
+        }
+        // repisas con nieve en la pared
+        if (!far && hash(k, 5) < 0.7) {
+          const y = -DROP * (0.25 + hash(k, 6) * 0.6), xr = tr.CE + 2 + j + hash(k, 4) * 2;
+          box(xr - 1, xr + 1.6, y, y + 1.2, z + 1, z + L * (0.4 + hash(k, 7) * 0.5), capM);
+        }
+        z += L; k++;
+      }
+    };
+    cliff(-BIG, tr.SZ0);
+    cliff(tr.SZ1, H + BIG);
+
+    // --- Mar: malla con olas (sombreado plano, como facetas de pixel art) ---
+    const waterT = tile(32, (g) => {
+      noise(g, 32, ['#14294a', '#152c4e', '#132746'], 31, 2);
+      for (let k = 0; k < 7; k++) fill(g, Math.floor(hash(k, 11) * 26), Math.floor(hash(k, 12) * 32), 4 + Math.floor(hash(k, 13) * 5), 1, '#26466e');
+      for (let k = 0; k < 3; k++) fill(g, Math.floor(hash(k, 14) * 30), Math.floor(hash(k, 15) * 32), 2, 1, '#5f86a8');
+    });
+    const WL = 1500, WD = H + 2 * BIG;
+    const wGeo = new THREE.PlaneGeometry(WL, WD, 60, 100);
+    wGeo.rotateX(-Math.PI / 2);
+    wGeo.translate(SEA + WL / 2, -DROP + 0.5, H / 2);
+    {
+      const uv = wGeo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * WL / 32, uv.getY(i) * WD / 32);
+    }
+    const wPos = wGeo.attributes.position, wBase = Float32Array.from(wPos.array);
+    const water = new THREE.Mesh(wGeo, lit(waterT, 0.55, { specular: 0x40507a, shininess: 18 }));
+    water.frustumCulled = false;
+    group.add(water);
+
+    // --- Espuma en la orilla: una franja con un lienzo animado (la ola llega y se retira) ---
+    const FX0 = tr.S0 - 26, FWD = SEA - FX0, FZ0 = -300, FZ1 = H + 300, FH = Math.round((FZ1 - FZ0) / 2);
+    const foam = canvasTex(FWD, FH);
+    const foamM = lit(foam.tex, 0.3, { transparent: true, depthWrite: false, flatShading: false });
+    const foamMesh = new THREE.Mesh(new THREE.PlaneGeometry(FWD, FZ1 - FZ0), foamM);
+    foamMesh.rotation.x = -Math.PI / 2;
+    foamMesh.position.set(FX0 + FWD / 2, -DROP + 0.45, (FZ0 + FZ1) / 2);
+    group.add(foamMesh);
+    // dentro del mapa, la misma orilla que el mapa 2D; fuera, se endereza hasta el borde del agua
+    const shoreB = (z) => {
+      const out = z < 0 ? -z : z > H ? z - H : 0, k = Math.min(1, out / 260);
+      return tr.shore(z) * (1 - k) + (SEA - 4) * k;
+    };
+    function paintFoam(t) {
+      const g = foam.g;
+      g.clearRect(0, 0, FWD, FH);
+      for (let r = 0; r < FH; r++) {
+        const z = FZ0 + r * 2;
+        const s = Math.round(shoreB(z) - 3 + 3 * Math.sin(t * 0.8 + z * 0.004) - FX0);
+        fill(g, s - 7, r, 7, 1, 'rgba(40,36,30,0.3)');             // arena mojada
+        fill(g, s, r, 2, 1, '#dce8f2');
+        fill(g, s + 2, r, 3, 1, '#6f93b4');
+        fill(g, s + 5, r, 5, 1, '#2f5279');
+        fill(g, s + 10, r, FWD - s - 10, 1, '#14294a');
+        const k = (((t * 0.35 + z * 0.001) % 1) + 1) % 1;            // segunda ola que viene de fuera
+        g.globalAlpha = 0.75 * k;
+        fill(g, Math.round(s + 4 + 16 * (1 - k)), r, 2, 1, '#9cc0db');
+        g.globalAlpha = 1;
+      }
+      foam.tex.needsUpdate = true;
+    }
+
+    // --- Luna baja sobre el horizonte, con halo, y su reflejo en el agua ---
+    const mc = canvasTex(32, 32);
+    {
+      const g = mc.g;
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+        const dd = Math.hypot(x - 15.5, y - 15.5);
+        if (dd < 12) fill(g, x, y, 1, 1, dd > 10.5 ? '#d8d2bc' : hash(x >> 1, y >> 1) < 0.18 ? '#d6cfb6' : '#f3ecd2');
+      }
+      fill(g, 10, 11, 3, 2, '#cfc8ae'); fill(g, 18, 17, 4, 3, '#cfc8ae'); fill(g, 16, 8, 2, 2, '#ddd6bc');
+    }
+    const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: mc.tex, fog: false, depthWrite: false, transparent: true }));
+    moon.scale.set(64, 64, 1);
+    const halo = glowSprite(0xaec4ff, 300);
+    halo.material.fog = false; halo.material.opacity = 0.35;
+    w.scene.add(moon, halo);
+    const moonLight = new THREE.DirectionalLight(0x9fb4ff, 0.38);
+    moonLight.position.set(600, 220, 60);
+    w.scene.add(moonLight);
+
+    const pc = canvasTex(96, 16);
+    const pathM = new THREE.MeshBasicMaterial({ map: pc.tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const PL = 900;
+    const path = new THREE.Mesh(new THREE.PlaneGeometry(PL, 34), pathM);
+    path.rotation.x = -Math.PI / 2;
+    path.position.set(SEA + 14 + PL / 2, -DROP + 1.1, H / 2);
+    group.add(path);
+    function paintPath() {
+      const g = pc.g;
+      g.clearRect(0, 0, 96, 16);
+      for (let k = 0; k < 120; k++) {
+        const u = Math.random() * 96, v = 8 + (Math.random() + Math.random() + Math.random() - 1.5) * 4.5 * (0.5 + u / 96);
+        g.globalAlpha = 0.25 + Math.random() * 0.6;
+        fill(g, Math.floor(u), Math.floor(v), 1 + Math.floor(Math.random() * 3), 1, Math.random() < 0.3 ? '#ffffff' : '#9fb8e8');
+      }
+      g.globalAlpha = 1;
+      pc.tex.needsUpdate = true;
+    }
+
+    let lastFoam = -1, lastPath = -1;
+    function update(t, dt, cam, target) {
+      // olas: más altas mar adentro, quietas junto a la orilla
+      const a = wPos.array;
+      for (let i = 0; i < wPos.count; i++) {
+        const x = wBase[i * 3], z = wBase[i * 3 + 2];
+        const amp = Math.min(1.9, (x - SEA) / 70);
+        a[i * 3 + 1] = wBase[i * 3 + 1] + amp * (Math.sin(x * 0.045 - t * 1.3 + z * 0.012) * 0.7 + Math.sin(z * 0.06 + t * 0.9 + x * 0.01) * 0.45);
+      }
+      wPos.needsUpdate = true;
+      waterT.offset.set(t * 0.012, t * 0.005);
+      if (t - lastFoam > 0.07) { paintFoam(t); lastFoam = t; }
+      if (t - lastPath > 0.12) { paintPath(); lastPath = t; }
+      // la luna se queda en el horizonte, al este de la cámara; su reflejo va hacia ella desde el jugador
+      moon.position.set(cam.position.x + 950, cam.position.y + 28, target.z);
+      halo.position.copy(moon.position);
+      path.position.z = target.z;
+    }
+    return { group, update };
   }
 
   // Mausoleo de la mazmorra: un bloque de piedra azulada (como el arco de la puerta) metido en el bosque,
@@ -1519,9 +1852,10 @@
     for (const m of w.stands) { m.rotation.x = -lie; m.rotation.y = m.userData.fixed ? 0 : yaw; m.position.y = lie > 0.01 ? 0.25 : 0; }
     w.player.mesh.rotation.x = -lie; w.player.mesh.rotation.y = yaw;
     const rise = ease(Math.min(1, k * 1.15));
-    const shell = w.indoor ? w.walls.group : w.facade.group;
-    shell.scale.y = Math.max(0.02, rise);
-    shell.visible = rise > 0.06;
+    const shell = w.indoor ? w.walls.group : w.facade ? w.facade.group : null;
+    if (shell) { shell.scale.y = Math.max(0.02, rise); shell.visible = rise > 0.06; }
+    if (w.terrain) w.terrain.group.scale.y = Math.max(0.02, rise);
+    w.blobs.scale.y = Math.max(0.02, rise);
     if (w.facade && w.facade.smoke) w.facade.smoke(t, rise);
     if (w.crypt) { w.crypt.scale.y = Math.max(0.02, rise); w.crypt.visible = rise > 0.06; }
     if (w.models) { w.models.scale.y = Math.max(0.02, rise); w.models.visible = rise > 0.06; }
@@ -1535,8 +1869,15 @@
     // Zonas de cámara: cerca de algo muy alto (la puerta del demonio) la cámara baja y mira más arriba
     let zt = 0, zPitch = 0, zLift = 0;
     for (const Z of d.camZones || []) {
-      const dd = Math.hypot(player.x - Z.x, player.y - Z.z);
-      const f = Math.max(0, Math.min(1, (Z.r - dd) / (Z.r * 0.5)));
+      let f;
+      if (Z.x0 !== undefined) {
+        // zona rectangular con un margen suave de Z.m píxeles
+        const dd = Math.hypot(Math.max(0, Z.x0 - player.x, player.x - Z.x1), Math.max(0, Z.z0 - player.y, player.y - Z.z1));
+        f = Math.max(0, 1 - dd / Z.m);
+      } else {
+        const dd = Math.hypot(player.x - Z.x, player.y - Z.z);
+        f = Math.max(0, Math.min(1, (Z.r - dd) / (Z.r * 0.5)));
+      }
       if (f > zt) { zt = f; zPitch = Z.pitch; zLift = Z.lift; }
     }
     w.zone = (w.zone || 0) + (zt - (w.zone || 0)) * (1 - Math.exp(-dt * 2.5));
@@ -1547,25 +1888,26 @@
     // Distancia inicial: la que encuadra lo mismo que la vista 2D (12 casillas de alto)
     const dist0 = (G.VIEW_TILES_TALL * G.TILE / 2) / Math.tan((FOV / 2) * Math.PI / 180);
     const dist = (dist0 + (DIST1 - dist0) * e) * (1 + (userZoom - 1) * e);
-    const ty = 10 * e + (w.zLift || 0) * zk;
+    // Altura del suelo bajo el jugador (escaleras, playa, muelle): el héroe y la cámara la siguen suave
+    const hTarget = d.heightAt ? d.heightAt(player.x, player.y) * rise : 0;
+    if (w.hy === undefined || Math.abs(hTarget - w.hy) > 30) { w.hy = hTarget; w.camY = hTarget; }
+    w.hy += (hTarget - w.hy) * Math.min(1, dt * 16);
+    w.camY += (w.hy - w.camY) * sm;
+    const ty = 10 * e + (w.zLift || 0) * zk + w.camY;
     const hd = Math.cos(pitch) * dist;
     camera.position.set(camT.x + Math.sin(yaw) * hd, ty + Math.sin(pitch) * dist, camT.z + Math.cos(yaw) * hd);
     camera.lookAt(camT.x, ty, camT.z - 8 * (1 - e));
 
     // Jugador
     {
+      // En 3D el personaje es siempre el paladín articulado (también durante el giro de cámara de la entrada);
+      // el personaje 2D solo queda en el menú «Üben»
       const p = w.player;
-      p.g.clearRect(0, 0, 20, 24);
-      G.drawCharacter(p.g, 10, 22, viewDir(player, yaw), player.anim, player.moving, G.palettes.player);
-      p.tex.needsUpdate = true;
-      p.mesh.position.set(player.x, 0, player.y);
-      p.blob.position.set(player.x, 0.35, player.y);
-      // En 3D el personaje es un paladín articulado; el sprite solo se ve mientras el mundo se levanta
+      p.mesh.visible = false;
+      p.blob.position.set(player.x, 0.35 + w.hy, player.y);
       if (!w.hero) { w.hero = buildHero(); scene.add(w.hero.root); }
-      const heroOn = lie < 0.35;
-      p.mesh.visible = !heroOn;
-      w.hero.root.visible = heroOn;
-      if (heroOn) w.hero.update(player, dt, t, ease(Math.min(1, (0.35 - lie) / 0.35)));
+      w.hero.root.visible = true;
+      w.hero.update(player, dt, t, 1, w.hy);
     }
 
     // Sprites animados (faroles, hoguera, muñeco de nieve)
@@ -1574,7 +1916,7 @@
     if (w.indoor) {
       // Interior: paredes, puertas animadas y suelo
       w.walls.update(t, player, dt, camera.position, w.ground);
-    } else {
+    } else if (w.facade) {
       // Puerta de la taberna
       const near = Math.abs(player.y - d.DCY) < 22 && player.x < d.FW + 28;
       w.doorOpen = Math.max(0, Math.min(1, (w.doorOpen || 0) + (near ? 1 : -1) * dt * 6));
@@ -1598,6 +1940,9 @@
       w.ground.lastDraw = t;
     }
 
+    // Mar: olas, espuma en la orilla, luna y su reflejo
+    if (w.terrain) w.terrain.update(t, dt, camera, camT);
+
     // Luces que titilan
     const f6 = t * 9;
     for (const L of w.lights) L.pl.intensity = L.base * (1 + L.flicker * (Math.sin(f6 + L.seed) * 0.6 + Math.sin(f6 * 1.7 + L.seed * 2) * 0.4)) * (0.3 + 0.7 * e);
@@ -1610,7 +1955,7 @@
         let y = pos[i * 3 + 1] - s.vel[i] * dt;
         let x = pos[i * 3] + (-4 + Math.sin(t * 1.2 + s.ph[i]) * 6) * dt;
         let z = pos[i * 3 + 2];
-        if (y < 0) { y += 200; x = camT.x + (Math.random() - 0.5) * 600; z = camT.z + (Math.random() - 0.5) * 600; }
+        if (y < (d.heightAt ? d.heightAt(x, z) : 0)) { y += 200; x = camT.x + (Math.random() - 0.5) * 600; z = camT.z + (Math.random() - 0.5) * 600; }
         if (x < camT.x - 300) x += 600; else if (x > camT.x + 300) x -= 600;
         if (z < camT.z - 300) z += 600; else if (z > camT.z + 300) z -= 600;
         pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
@@ -1635,6 +1980,8 @@
   G.World3D = {
     // ¿Se puede dibujar en 3D? (three.js cargado y WebGL disponible)
     available: () => !failed && !!window.THREE && webglOk(),
+    // three.js todavía se está descargando (y no ha fallado): mejor esperar que enseñar la sala en 2D
+    loading: () => !failed && !window.THREE,
     render, hide,
     progress: () => k,
     isActive: () => active,

@@ -6,7 +6,7 @@
 (function () {
   const GAME = [
     'src/stats.js', 'src/input.js', 'src/agents.js',
-    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js', 'src/rooms/demon-art.js', 'src/rooms/afueras.js',
+    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js', 'src/rooms/demon-art.js', 'src/rooms/afueras.js', 'src/rooms/costa.js',
     'src/rooms/mazmorra.js',
     'src/data/artikel-words.js', 'src/rooms/artikel.js', 'src/data/themen.js', 'src/data/schreiben-themen.js',
     'src/practice.js', 'src/battle.js', 'src/leaderboard.js', 'src/hero.js', 'src/schreiben.js', 'src/world3d.js', 'src/player.js', 'src/main.js',

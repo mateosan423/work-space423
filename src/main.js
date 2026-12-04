@@ -177,6 +177,7 @@
       G.World3D.render(room, player, t, dt);
       return;
     }
+    if (room.mode3d && G.World3D && G.World3D.loading && G.World3D.loading()) { screen.style.visibility = 'hidden'; return; }
     if (G.World3D) G.World3D.hide();
     screen.style.visibility = '';
     const vw = low.width, vh = low.height;
