@@ -157,15 +157,22 @@
     const W = room.pw, H = room.ph, d = room.w3d;
     const indoor = d.kind === 'indoor';
     const sea = d.env === 'sea';                       // bajo el mar (Atlantis)
-    const FOG = d.fog !== undefined ? d.fog : indoor ? 0x0b0706 : sea ? 0x08384a : 0x0a1324;
+    const ash = d.env === 'ash';                       // bosque quemado: humo, ceniza y brasas
+    const FOG = d.fog !== undefined ? d.fog : indoor ? 0x0b0706 : sea ? 0x08384a : ash ? 0x2a1d17 : 0x0a1324;
     scene.background = new THREE.Color(FOG);
-    scene.fog = indoor ? new THREE.Fog(FOG, 230, 600) : sea ? new THREE.Fog(FOG, 120, 430) : new THREE.Fog(FOG, 170, 520);
+    scene.fog = indoor ? new THREE.Fog(FOG, 230, 600) : sea ? new THREE.Fog(FOG, 120, 430) : ash ? new THREE.Fog(FOG, 130, 450) : new THREE.Fog(FOG, 170, 520);
     const w = { room, scene, indoor, stands: [], anims: [], lights: [], glows: [], k: 0 };
 
     if (indoor) {
       // Interior: penumbra cálida (las antorchas hacen el resto); el panteón la pide más fría
       const hm = d.hemi || [0x9a8aa0, 0x2a1c14, 0.5];
       scene.add(new THREE.HemisphereLight(hm[0], hm[1], hm[2]));
+    } else if (ash) {
+      // Bosque quemado: el cielo es humo teñido de naranja y el sol bajo se cuela entre los troncos
+      scene.add(new THREE.HemisphereLight(0xb08a70, 0x1a120e, 0.72));
+      const sun = new THREE.DirectionalLight(0xff9a5a, 0.42);
+      sun.position.set(-300, 160, 80);
+      scene.add(sun);
     } else if (sea) {
       // Bajo el mar: luz verdeazulada que baja de la superficie
       scene.add(new THREE.HemisphereLight(0x5ab8c8, 0x082028, 0.62));
@@ -204,9 +211,10 @@
       for (let y = 0; y < 64; y += 2) for (let x = 0; x < 64; x += 2) {
         const n = hash(x, y);
         // fuera, nieve; bajo el mar, arena clara del fondo
-        g.fillStyle = sea ? (n < 0.33 ? '#c9c2a2' : n < 0.66 ? '#d2cbab' : '#c2bb9b') : n < 0.33 ? '#cdd9e6' : n < 0.66 ? '#d3dfeb' : '#c7d4e2';
+        // (bosque quemado: ceniza)
+        g.fillStyle = sea ? (n < 0.33 ? '#c9c2a2' : n < 0.66 ? '#d2cbab' : '#c2bb9b') : ash ? (n < 0.33 ? '#3a3430' : n < 0.66 ? '#433c37' : '#332d2a') : n < 0.33 ? '#cdd9e6' : n < 0.66 ? '#d3dfeb' : '#c7d4e2';
         g.fillRect(x, y, 2, 2);
-        if (n > 0.97) { g.fillStyle = sea ? '#e8e2c8' : '#f2f7fc'; g.fillRect(x, y, 1, 1); }
+        if (n > 0.97) { g.fillStyle = sea ? '#e8e2c8' : ash ? '#c03a12' : '#f2f7fc'; g.fillRect(x, y, 1, 1); }
       }
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(40, 40);
@@ -308,24 +316,29 @@
       }
     }
 
-    // Nieve 3D alrededor de la cámara (bajo el mar: burbujas que suben)
+    // Partículas alrededor de la cámara: nieve; bajo el mar, burbujas que suben; en el bosque quemado,
+    // ceniza que cae despacio y chispas de brasa que suben
     if (!indoor) {
-      const N = sea ? 900 : 2400;
-      const pos = new Float32Array(N * 3), vel = new Float32Array(N), ph = new Float32Array(N);
-      for (let i = 0; i < N; i++) {
-        pos[i * 3] = (Math.random() - 0.5) * 600;
-        pos[i * 3 + 1] = Math.random() * 200 - (d.terrain ? d.terrain.DROP : 0);
-        pos[i * 3 + 2] = (Math.random() - 0.5) * 600;
-        vel[i] = sea ? -(6 + Math.random() * 10) : 10 + Math.random() * 16;
-        ph[i] = Math.random() * 6;
-      }
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const mat = new THREE.PointsMaterial({ color: sea ? 0xd0f8ff : 0xf0f6ff, size: sea ? 1.2 : 1.6, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false });
-      const pts = new THREE.Points(geo, mat);
-      pts.frustumCulled = false;
-      scene.add(pts);
-      w.snow = { pts, pos, vel, ph, N };
+      const parts = (N, v0, v1, color, size, additive) => {
+        const pos = new Float32Array(N * 3), vel = new Float32Array(N), ph = new Float32Array(N);
+        for (let i = 0; i < N; i++) {
+          pos[i * 3] = (Math.random() - 0.5) * 600;
+          pos[i * 3 + 1] = Math.random() * 200 - (d.terrain ? d.terrain.DROP : 0);
+          pos[i * 3 + 2] = (Math.random() - 0.5) * 600;
+          vel[i] = v0 + Math.random() * (v1 - v0);
+          ph[i] = Math.random() * 6;
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        const mat = new THREE.PointsMaterial({ color, size, sizeAttenuation: true, transparent: true, opacity: 0.9, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+        const pts = new THREE.Points(geo, mat);
+        pts.frustumCulled = false;
+        scene.add(pts);
+        return { pts, pos, vel, ph, N };
+      };
+      if (sea) w.parts = [parts(900, -16, -6, 0xd0f8ff, 1.2)];
+      else if (ash) w.parts = [parts(1300, 3, 8, 0x8a8580, 1.4), parts(260, -12, -4, 0xff8a3a, 1.3, true)];
+      else w.parts = [parts(2400, 10, 26, 0xf0f6ff, 1.6)];
     }
     return w;
   }
@@ -447,11 +460,33 @@
         g.fillStyle = '#1a0f0a'; g.fillRect(c0 - 3, top - 3, c1 - c0 + 6, HW - top + 3);
         g.fillStyle = '#77706a'; g.fillRect(c0 - 3, top - 3, c1 - c0 + 6, 3);
         g.fillStyle = '#77706a'; g.fillRect(c0 - 3, top, 2, HW - top); g.fillRect(c1 + 1, top, 2, HW - top);
-        if (open > 0.05) {
+        const ashDoor = d.leftDoor.style === 'ash';   // la taberna: da al bosque quemado
+        if (open > 0.05 && ashDoor) {
+          // fuera: cielo de humo anaranjado, troncos negros y ceniza en el suelo
+          const grd = g.createLinearGradient(0, top, 0, HW);
+          grd.addColorStop(0, '#5a3020'); grd.addColorStop(0.6, '#a85a2a'); grd.addColorStop(1, '#3a2a22');
+          g.fillStyle = grd; g.fillRect(c0, top, c1 - c0, HW - top);
+          g.fillStyle = '#120d0b';
+          for (let k = 0; k < 3; k++) g.fillRect(c0 + 3 + k * 9, top + 2 + (k % 2) * 4, 2, HW - top - 4);
+          g.fillStyle = '#433c37'; g.fillRect(c0, HW - 6, c1 - c0, 6);
+          g.fillStyle = '#ff7a2a'; g.fillRect(c0 + 6, HW - 4, 1, 1); g.fillRect(c0 + 17, HW - 3, 1, 1);
+          const leaf = Math.round((1 - open) * (c1 - c0));
+          g.fillStyle = '#4e2f19'; g.fillRect(c0, top, leaf, HW - top);
+        } else if (open > 0.05) {
           g.fillStyle = '#0b0706'; g.fillRect(c0, top, c1 - c0, HW - top);
           g.fillStyle = 'rgba(255,190,110,0.35)'; g.fillRect(c0, HW - 10, c1 - c0, 10);
           const leaf = Math.round((1 - open) * (c1 - c0));
           g.fillStyle = '#4e2f19'; g.fillRect(c0, top, leaf, HW - top);
+        } else if (ashDoor) {
+          g.fillStyle = '#6b4426'; g.fillRect(c0, top, c1 - c0, HW - top);
+          for (let x = c0 + 3; x < c1; x += 4) { g.fillStyle = '#4e2f19'; g.fillRect(x, top, 1, HW - top); }
+          g.fillStyle = '#2a2a2a'; g.fillRect(c0, top + 5, c1 - c0, 1); g.fillRect(c0, HW - 7, c1 - c0, 1);
+          // marcas de hollín abajo y una hoja chamuscada pintada
+          g.fillStyle = 'rgba(20,14,10,0.55)'; g.fillRect(c0, HW - 12, c1 - c0, 5);
+          const lx = Math.round((c0 + c1) / 2), ly = top + 12;
+          g.fillStyle = '#c86a2a'; g.fillRect(lx - 1, ly - 4, 3, 8); g.fillRect(lx - 3, ly - 2, 7, 4);
+          g.fillStyle = '#2a1a10'; g.fillRect(lx, ly - 4, 1, 9);
+          g.fillStyle = '#c9a227'; g.fillRect(c1 - 4, top + 17, 2, 2);
         } else {
           g.fillStyle = '#6b4426'; g.fillRect(c0, top, c1 - c0, HW - top);
           for (let x = c0 + 3; x < c1; x += 4) { g.fillStyle = '#4e2f19'; g.fillRect(x, top, 1, HW - top); }
@@ -2044,9 +2079,9 @@
     for (const L of w.lights) L.pl.intensity = L.base * (1 + L.flicker * (Math.sin(f6 + L.seed) * 0.6 + Math.sin(f6 * 1.7 + L.seed * 2) * 0.4)) * (0.3 + 0.7 * e);
     for (const G2 of w.glows) { const s = G2.size * (1 + G2.flicker * Math.sin(f6 * 1.3 + G2.seed)); G2.s.scale.set(s, s, 1); G2.s.material.opacity = 0.55 * e; }
 
-    // Nieve
-    if (w.snow) {
-      const s = w.snow, pos = s.pos;
+    // Partículas (nieve, burbujas, ceniza, chispas)
+    for (const s of w.parts || []) {
+      const pos = s.pos;
       for (let i = 0; i < s.N; i++) {
         let y = pos[i * 3 + 1] - s.vel[i] * dt;
         let x = pos[i * 3] + (-4 + Math.sin(t * 1.2 + s.ph[i]) * 6) * dt;

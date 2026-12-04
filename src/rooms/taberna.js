@@ -43,6 +43,41 @@
     rect(g, dx + 2, dy + dh - 9, 2, 2, C.gold);       // pomo
   }
 
+  // Puerta de la pared izquierda hacia el bosque quemado (la misma, en espejo). open = 0..1
+  function leftDoor(g, open, t) {
+    const x0 = 0, y0 = OUT_Y0, y1 = OUT_Y1;
+    rect(g, x0, y0 - 3, T + 3, y1 - y0 + 6, OL);
+    rect(g, x0, y0 - 2, T + 2, 3, C.lintel);
+    rect(g, x0, y0 - 2, T + 2, 1, '#8d867f');
+    rect(g, x0, y1 - 1, T + 2, 3, C.lintel);
+    rect(g, x0, y1 + 1, T + 2, 1, '#5a544f');
+    const dx = 1, dw = T - 1, dy = y0 + 2, dh = y1 - 2 - dy;
+    if (open > 0) {
+      // fuera: cielo de humo anaranjado, ceniza y alguna chispa
+      rect(g, dx, dy, dw, dh, '#5a3020');
+      rect(g, dx, dy + Math.round(dh * 0.5), dw, Math.round(dh * 0.5), '#8a4a26');
+      rect(g, dx, dy + dh - 5, dw, 5, '#433c37');
+      for (let k = 0; k < 4; k++) {
+        const fy = dy + dh - 6 - ((k * 7 + t * 10) % (dh - 6)), fx = dx + 2 + ((k * 5) % (dw - 3));
+        rect(g, Math.round(fx), Math.round(fy), 1, 1, k % 2 ? '#ff8a3a' : '#9a948c');
+      }
+      rect(g, dx + dw - 5, dy + 1, 5, dh - 2, 'rgba(255,140,60,0.15)');
+      const leaf = Math.round(3 + (1 - open) * (dh - 3));
+      rect(g, dx, dy, dw, leaf, C.woodDark);
+      rect(g, dx, dy + leaf, dw, 1, OL);
+      return;
+    }
+    rect(g, dx, dy, dw, dh, C.wood);
+    for (let y = dy + 3; y < dy + dh; y += 4) rect(g, dx, y, dw, 1, C.woodDark);
+    rect(g, dx + dw - 1, dy, 1, dh, C.woodHi);        // canto que mira a la sala
+    rect(g, dx + 3, dy, 1, dh, C.iron);
+    rect(g, dx + dw - 5, dy, 1, dh, C.iron);
+    // hoja chamuscada pintada en la puerta
+    const sx = dx + 7, sy = dy + 8;
+    rect(g, sx - 1, sy - 2, 3, 5, '#c86a2a'); rect(g, sx - 2, sy - 1, 5, 3, '#c86a2a'); rect(g, sx, sy - 2, 1, 6, '#2a1a10');
+    rect(g, dx + dw - 4, dy + dh - 9, 2, 2, C.gold);  // pomo
+  }
+
   function buildStatic() {
     const c = document.createElement('canvas');
     c.width = WW; c.height = WH;
@@ -188,6 +223,23 @@
     });
     room.interact('Puerta a las afueras', '', WW - T - 6, OUT_CY, 22, 'afueras:desdeTaberna');
     room.light(WW - T - 4, OUT_CY, 46, 0.4, [150, 180, 255], false);
+
+    // --- Puerta al bosque quemado (pared izquierda, enfrente de la de las afueras) ---
+    room.spawns.desdeQuemado = { x: T + 14, y: OUT_CY + 4, dir: 'right' };
+    room.open(0, OUT_TY); room.open(0, OUT_TY + 1);
+    room.solid(0, OUT_Y0, T, 3);
+    room.solid(0, OUT_Y1 - 3, T, 3);
+    room.exit(0, OUT_Y0 + 3, T - 6, 2 * T - 6, 'quemado', 'desdeTaberna');
+    let ashOpen = 0;
+    room.under.push({
+      draw(g, t, player, dt) {
+        const near = Math.abs(player.y - OUT_CY) < 22 && player.x < T + 28;
+        ashOpen = Math.max(0, Math.min(1, ashOpen + (near ? 1 : -1) * dt * 6));
+        leftDoor(g, ashOpen, t);
+      },
+    });
+    room.interact('Puerta al bosque quemado', '', T + 6, OUT_CY, 22, 'quemado:desdeTaberna');
+    room.light(T + 4, OUT_CY, 46, 0.4, [255, 140, 70], false);
 
     // --- Barra (en L, con hueco a la izquierda para pasar detrás) ---
     {
@@ -571,6 +623,7 @@
       wallH: 46,
       sideStyle: 'wood',
       rightDoor: { y0: OUT_Y0, y1: OUT_Y1 },
+      leftDoor: { y0: OUT_Y0, y1: OUT_Y1, style: 'ash' },
       models: [
         ...[5 * T, 9 * T].map((lx) => ({ kind: 'hangLamp', x: lx, z: Math.round(4.3 * T), blob: 0 })),
         ...[8 * T, 15 * T].flatMap((ly) => [{ kind: 'wallLamp', x: T, z: ly - 4, side: -1, blob: 0 }, { kind: 'wallLamp', x: WW - T, z: ly - 4, side: 1, blob: 0 }]),
