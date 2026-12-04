@@ -20,7 +20,7 @@
 
   // Caminos (polilíneas en píxeles): de la puerta al cruce, del cruce al norte (bosque) y a la hoguera
   const PATHS = [
-    [[FW - 4, DCY], [10 * T, DCY + 2], [16 * T, 12.2 * T], [18 * T, 9 * T], [18.4 * T, 4 * T], [18.4 * T, -T]],
+    [[FW - 4, DCY], [10 * T, DCY + 2], [16 * T, 12.2 * T], [18 * T, 9 * T], [18.4 * T, 6 * T]],
     [[16 * T, 12.2 * T], [21 * T, 14.5 * T], [25 * T, 15.4 * T]],
   ];
   const PATH_W = 15;
@@ -32,8 +32,11 @@
   const POND = { x: Math.round(7.5 * T), y: Math.round(17.8 * T), rx: Math.round(3.6 * T), ry: Math.round(1.5 * T) };
   const BENCH = { x: 9 * T, y: Math.round(9.6 * T) };
   const WOOD = { x: FW + 14, y: Math.round(6.5 * T) };
-  const SIGNPOST = { x: 20 * T + 4, y: Math.round(3.4 * T) };
-  const LAMPS = [[7, 13.4], [13.5, 10.4], [16.3, 7], [20.4, 5.5], [21, 13], [28.5, 17.6]].map(([x, y]) => ({ x: Math.round(x * T), y: Math.round(y * T) }));
+  const SIGNPOST = { x: 20 * T, y: 10 * T };
+  // Puerta de la mazmorra con la cabeza del demonio, al final del camino del norte (pie de la puerta)
+  const GATE = { x: Math.round(18.4 * T), y: 6 * T + 2 };
+  const BRAZIERS = [{ x: GATE.x - 47, y: GATE.y + 4 }, { x: GATE.x + 47, y: GATE.y + 4 }];
+  const LAMPS = [[7, 13.4], [13.5, 10.4], [16, 8.4], [21, 8.2], [21, 13], [28.5, 17.6]].map(([x, y]) => ({ x: Math.round(x * T), y: Math.round(y * T) }));
 
   function hash(x, y) {
     let h = (x * 374761393 + y * 668265263) | 0;
@@ -235,10 +238,13 @@
     room.staticCanvas = buildStatic();
     room.spawns = {
       desdeTaberna: { x: FW + 14, y: DCY + 4, dir: 'right' },
+      desdeMazmorra: { x: GATE.x, y: GATE.y + 16, dir: 'down' },
     };
 
+    const gateWatch = { p: null };  // el jugador, para que la puerta de la mazmorra se abra al acercarse
+
     // Lugares ocupados (para no plantar árboles encima)
-    const busy = [CAMP, SNOWMAN, WELL, BENCH, WOOD, SIGNPOST, ...LAMPS].map((p) => ({ x: p.x, y: p.y }));
+    const busy = [CAMP, SNOWMAN, WELL, BENCH, WOOD, SIGNPOST, GATE, ...BRAZIERS, ...LAMPS].map((p) => ({ x: p.x, y: p.y }));
     const near = (x, y, d) => busy.some((p) => Math.hypot(p.x - x, p.y - y) < d);
 
     // --- Fachada: macizo salvo la puerta ---
@@ -490,14 +496,50 @@
           rect(g, x + 7, y - 10, 2, 3, OL);
         },
       });
-      room.interact('Poste indicador', '«der Wegweiser» = el poste indicador.\n«Zum Wald» (hacia el bosque) señala el camino del norte.\nEl bosque profundo… próximamente.', x, y - 2, 18);
+      room.interact('Poste indicador', '«der Wegweiser» = el poste indicador.\n«Zum Kerker» (hacia la mazmorra) señala el camino del norte.\n«der Kerker» = la mazmorra.', x, y - 2, 18);
+    }
+
+    // --- Puerta de la mazmorra: arco de piedra con la cabeza del demonio clavada encima ---
+    {
+      const { x, y } = GATE;
+      const D = G.DemonArt;
+      room.solid(x - 41, y - 8, 26, 8);              // muro izquierdo
+      room.solid(x + 15, y - 8, 26, 8);              // muro derecho
+      room.solid(x - 15, y - 22, 30, 8);             // fondo del hueco (no se ve: la escalera baja)
+      room.exit(x - 12, y - 14, 24, 6, 'mazmorra', 'entrada');
+      let open = 0, flare = 0;
+      const near = () => { const P = gateWatch.p; return P && Math.abs(P.x - x) < 26 && P.y > y - 24 && P.y < y + 34; };
+      room.objects.push({
+        sortY: y,
+        bb: [x - 44, y - D.GATE.top - 1, x + 44, y + 4], anim: true,
+        draw(g, t) {
+          const tgt = near() ? 1 : 0;
+          const dt = Math.min(0.05, Math.max(0, t - (this.lt || t)));
+          this.lt = t;
+          open = Math.max(0, Math.min(1, open + (tgt ? 1 : -1) * dt * 3));
+          const P = gateWatch.p;
+          flare = Math.max(0, Math.min(1, flare + ((P && Math.hypot(P.x - x, P.y - y) < 70) ? 1 : -1) * dt * 2));
+          D.gate(g, x, y, t, open, flare);
+        },
+      });
+      room.interact('Puerta de la mazmorra',
+        '«das Tor» = el portón · «der Dämon» = el demonio · «der Kerker» = la mazmorra.\nDentro te espera la Schreibstube: elige un tema, escribe tu texto en alemán y el demonio lo calificará.\nAlgún día despertará el jefe de la mazmorra…',
+        x, y + 6, 22);
+      room.light(x, y - 14, 46, 0.6, [255, 70, 40]);
+      room.light(x, y - 74, 40, 0.5, [255, 90, 40]);
+      // Pebeteros con fuego rojo a los lados
+      BRAZIERS.forEach((B, i) => {
+        room.solid(B.x - 5, B.y - 3, 10, 3);
+        room.objects.push({ sortY: B.y, bb: [B.x - 8, B.y - 40, B.x + 9, B.y + 3], anim: true, draw(g, t) { D.brazier(g, B.x, B.y, t, i * 3); } });
+        room.light(B.x, B.y - 16, 70, 0.85, [255, 80, 40]);
+      });
     }
 
     // --- Árboles: bordes del mapa y grupos dentro ---
     const trees = [];
     const addTree = (x, y, h) => trees.push({ x: Math.round(x), y: Math.round(y), h, dark: r() < 0.5 ? '#1b3529' : '#1f3d30' });
     for (let x = FW + 6; x < WW; x += 11 + Math.floor(r() * 6)) {           // borde de arriba (con hueco para el camino)
-      if (Math.abs(x - 18.4 * T) < 22) continue;
+      if (Math.abs(x - GATE.x) < 54) continue;
       addTree(x, 1.2 * T + r() * 10, 30 + Math.floor(r() * 14));
     }
     for (let y = 2.4 * T; y < WH; y += 11 + Math.floor(r() * 6)) addTree(WW - 6 - r() * 10, y, 30 + Math.floor(r() * 14)); // borde derecho
@@ -508,6 +550,7 @@
       const x = FW + 18 + r() * (WW - FW - 46), y = 3 * T + r() * (WH - 5 * T);
       if (pathDist(x, y) < PATH_W + 14) continue;
       if (near(x, y, 30) || Math.hypot(x - CAMP.x, (y - CAMP.y) * 1.3) < 52) continue;
+      if (Math.abs(x - GATE.x) < 64 && y < GATE.y + 26) continue;          // delante o alrededor de la puerta
       if (Math.hypot((x - POND.x) / (POND.rx + 10), (y - POND.y) / (POND.ry + 10)) < 1) continue;
       if (trees.some((t) => Math.hypot(t.x - x, t.y - y) < 15)) continue;
       addTree(x, y, 26 + Math.floor(r() * 18)); inner++;
@@ -528,6 +571,7 @@
     const prints = [];
     let lastX = null, lastY = null, side = 0;
     room.update = (dt, player, t) => {
+      gateWatch.p = player;
       if (lastX === null) { lastX = player.x; lastY = player.y; }
       if (Math.hypot(player.x - lastX, player.y - lastY) >= 5) {
         const dx = player.x - lastX, dy = player.y - lastY, l = Math.hypot(dx, dy);
@@ -570,6 +614,7 @@
     room.w3d = {
       FW, DY0, DY1, DCY,
       prints,
+      camZones: [{ x: GATE.x, z: GATE.y + 30, r: 110, pitch: 0.42, lift: 34 }],  // ver entera la puerta del demonio
       pine,
       windows: [[4 * T, 6 * T - 6], [16 * T, 18 * T - 6]],
       lights: [
@@ -579,6 +624,10 @@
         { x: FW + 6, z: DY1 + 8, h: 26, color: 0xffc070, intensity: 1.1, distance: 90, glow: 16, flicker: 0.04 },
         { x: FW + 6, z: 5 * T, h: 22, color: 0xffbe6e, intensity: 0.8, distance: 70 },
         { x: FW + 6, z: 17 * T, h: 22, color: 0xffbe6e, intensity: 0.8, distance: 70 },
+        // Puerta de la mazmorra: resplandor rojo del hueco, ojos del demonio y pebeteros
+        { x: GATE.x, z: GATE.y + 6, h: 14, color: 0xff3a20, intensity: 1.1, distance: 70 },
+        { x: GATE.x, z: GATE.y + 4, h: 76, color: 0xff5a28, intensity: 0.9, distance: 80, glow: 14, flicker: 0.08 },
+        ...BRAZIERS.map((B) => ({ x: B.x, z: B.y, h: 20, color: 0xff4a24, intensity: 1.3, distance: 95, glow: 22, flicker: 0.2 })),
       ],
     };
 

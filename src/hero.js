@@ -247,6 +247,12 @@
       add('Ronda completada', k.base);
       add(`Aciertos ×${o.correct}`, o.correct * 3);
       if (o.correct === o.total) add('Ronda perfecta', 20);
+    } else if (o.text) {
+      // Redacción de la mazmorra (Schreiben): EXP según la dificultad y la nota
+      add(`Texto entregado · ${k.label}`, k.base * 0.6);
+      add(`Nota ${o.score}/100`, k.base * 0.8 * (o.score / 100));
+      add(`Palabras escritas ×${o.words}`, Math.min(o.words, 200) * 0.4 * k.mult);
+      if (o.score >= 90) add('Texto excelente', k.base * 0.25);
     } else {
       add(`Victoria · ${k.label}`, k.base);
       add(`Palabras acertadas ×${o.words}`, o.words * 3 * k.mult);

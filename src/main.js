@@ -122,6 +122,13 @@
       player.moving = false;
       G.Practice.open(onClose);
     },
+    // Schreibstube de la mazmorra (redacciones que se califican)
+    openSchreiben: (onClose) => {
+      closeDialog();
+      promptEl.classList.add('hidden');
+      player.moving = false;
+      G.Schreiben.open(onClose);
+    },
   };
 
   function updateInteraction() {
@@ -238,7 +245,7 @@
   updateCamera(0, true);
   function step(dt) {
     t += dt;
-    const inMenu = G.Practice.isOpen() || G.Leaderboard.isOpen() || G.Hero.isOpen();
+    const inMenu = G.Practice.isOpen() || G.Leaderboard.isOpen() || G.Hero.isOpen() || G.Schreiben.isOpen();
     if (!open && !changing && !inMenu) {
       player.update(dt, room);
       checkExits();

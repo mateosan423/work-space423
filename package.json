@@ -1,0 +1,8 @@
+{
+  "name": "work-space423",
+  "private": true,
+  "description": "La Taberna: juego para aprender alemán. Las dependencias son solo para las funciones de /api en Vercel.",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0"
+  }
+}

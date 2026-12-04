@@ -154,7 +154,7 @@ html, body {
    Menú de práctica «Üben» — estilo menú de estrategia clásico:
    marcos de metal y piedra con remaches dorados, paneles que entran deslizándose
    ========================================================================== */
-#practice {
+#practice, #schreiben {
   --gold: #c9a227;
   --gold-hi: #f0d060;
   --gold-dark: #6b5220;
@@ -170,7 +170,7 @@ html, body {
   font-family: "Alegreya", Georgia, serif;
   color: var(--text);
 }
-#practice.hidden { display: none; }
+#practice.hidden, #schreiben.hidden { display: none; }
 
 .pr-backdrop {
   position: absolute;
@@ -180,7 +180,7 @@ html, body {
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px);
   animation: pr-fade 0.35s ease-out both;
 }
-#practice.closing .pr-backdrop { animation: pr-fade 0.4s ease-in reverse both; }
+#practice.closing .pr-backdrop, #schreiben.closing .pr-backdrop { animation: pr-fade 0.4s ease-in reverse both; }
 
 .pr-frame {
   position: relative;
@@ -227,10 +227,10 @@ html, body {
 .pr-c.br { bottom: -13px; right: -13px; }
 
 /* Entrada y salida de los paneles (con un pequeño rebote mecánico) */
-#practice.opening .pr-hero { animation: pr-in-left 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
-#practice.opening .pr-panel { animation: pr-in-right 0.7s 0.08s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
-#practice.closing .pr-hero { animation: pr-out-left 0.4s ease-in both; }
-#practice.closing .pr-panel { animation: pr-out-right 0.4s ease-in both; }
+#practice.opening .pr-hero, #schreiben.opening .pr-hero { animation: pr-in-left 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+#practice.opening .pr-panel, #schreiben.opening .pr-panel { animation: pr-in-right 0.7s 0.08s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; }
+#practice.closing .pr-hero, #schreiben.closing .pr-hero { animation: pr-out-left 0.4s ease-in both; }
+#practice.closing .pr-panel, #schreiben.closing .pr-panel { animation: pr-out-right 0.4s ease-in both; }
 
 @keyframes pr-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pr-in-left { from { transform: translateX(-115vw); } to { transform: none; } }
@@ -522,7 +522,7 @@ html, body {
 
 /* ---- Pantallas estrechas: el héroe arriba, pequeño ---- */
 @media (max-width: 760px) {
-  #practice { padding: 16px 10px 10px; }
+  #practice, #schreiben { padding: 16px 10px 10px; }
   .pr-frame { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 16px; }
   .pr-hero { flex-direction: row; flex-wrap: wrap; padding: 8px 12px; gap: 0 12px; justify-content: center; }
   .pr-plate { display: none; }
@@ -534,14 +534,14 @@ html, body {
   .pr-body { padding: 12px 14px 6px; }
   .pr-btn.big { font-size: 18px; padding: 11px 14px; }
   .pr-keys { display: none; }
-  #practice.opening .pr-hero { animation-name: pr-in-top; }
-  #practice.closing .pr-hero { animation-name: pr-out-top; }
+  #practice.opening .pr-hero, #schreiben.opening .pr-hero { animation-name: pr-in-top; }
+  #practice.closing .pr-hero, #schreiben.closing .pr-hero { animation-name: pr-out-top; }
 }
 @keyframes pr-in-top { from { transform: translateY(-110vh); } to { transform: none; } }
 @keyframes pr-out-top { to { transform: translateY(-110vh); } }
 
 @media (prefers-reduced-motion: reduce) {
-  #practice *, #practice *::before { animation-duration: 0.01ms !important; transition: none !important; }
+  #practice *, #practice *::before, #schreiben *, #schreiben *::before { animation-duration: 0.01ms !important; transition: none !important; }
 }
 
 /* ==========================================================================
@@ -1247,3 +1247,110 @@ html, body {
 }
 #cam-hint b { color: #ffd45c; }
 #cam-hint.gone { opacity: 0; }
+
+/* ==========================================================================
+   Schreibstube de la mazmorra: mismo marco que «Üben», con tono rojo de demonio
+   ========================================================================== */
+#schreiben { --title: #ff7a5a; }
+#schreiben .pr-backdrop {
+  background:
+    radial-gradient(ellipse at center, rgba(40, 6, 6, 0.6) 0%, rgba(6, 2, 3, 0.94) 75%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 4px);
+}
+.sc-glow { background: radial-gradient(circle, rgba(255, 60, 40, 0.32) 0%, rgba(200, 30, 20, 0.12) 45%, transparent 70%); }
+.sc-portrait {
+  position: relative;
+  width: min(230px, 86%);
+  aspect-ratio: 48 / 38;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 0 10px rgba(255, 40, 20, 0.35));
+}
+.sc-say { font-family: "Alegreya", Georgia, serif; font-style: italic; font-size: 17px; text-align: center; min-height: 1.4em; }
+.sc-icon { display: inline-block; width: 1.3em; text-align: center; color: #ff8a6a; }
+
+.sc-task { text-align: left; }
+.sc-de { font-size: clamp(19px, 2.6vw, 24px); font-weight: 700; color: #f8efd8; text-shadow: 2px 2px 0 #000; line-height: 1.25; }
+.sc-points { margin: 10px 0 6px; padding-left: 20px; font-size: 16px; line-height: 1.45; }
+.sc-points li::marker { color: #ff7a5a; }
+.sc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.sc-chips span, .sc-chip {
+  font-family: "Alegreya", Georgia, serif; font-size: 15px; padding: 2px 9px;
+  color: #f1e4c8; background: rgba(90, 20, 18, 0.45); border: 1px solid #7a3a2a;
+}
+.sc-chip { cursor: pointer; }
+.sc-chip:hover { border-color: #ffb08a; color: #fff3e0; }
+.sc-stufen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.sc-stufe { text-align: center; }
+
+.sc-brief { display: flex; flex-direction: column; gap: 2px; font-size: 15px; padding: 6px 10px; background: rgba(0, 0, 0, 0.35); border-left: 3px solid #a0302a; }
+.sc-brief b { font-size: 17px; color: #f8efd8; }
+.sc-brief span { opacity: 0.75; }
+.sc-text {
+  flex: 1 0 180px;
+  width: 100%;
+  resize: none;
+  font-family: "Alegreya", Georgia, serif;
+  font-size: 19px;
+  line-height: 1.5;
+  padding: 10px 14px;
+  color: #f8efd8;
+  background: #0a0605 repeating-linear-gradient(180deg, transparent 0 27.5px, rgba(160, 60, 40, 0.16) 27.5px 28.5px);
+  background-attachment: local;
+  border: 2px solid #8a3a2a;
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 0 2px #0a0604;
+  outline: none;
+}
+.sc-text:focus { border-color: #ff8a6a; box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.9), 0 0 0 2px #0a0604, 0 0 12px rgba(255, 90, 60, 0.35); }
+.sc-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sc-count { min-width: 180px; font-family: "Pixelify Sans", monospace; font-size: 14px; }
+.sc-count b { font-size: 18px; color: #ff9a7a; }
+.sc-count.ok b { color: #94d894; }
+.sc-count .pr-bar span { background: linear-gradient(90deg, #a0302a, #ff8a5a); transition: width 0.2s; }
+.sc-count.ok .pr-bar span { background: linear-gradient(90deg, #8fae4a, var(--gold-hi)); }
+.sc-actions .pr-btn.primary[disabled] { filter: saturate(0.3) brightness(0.6); }
+
+.sc-grading { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; flex: 1; min-height: 220px; }
+.sc-runes { display: flex; gap: 14px; font-size: 40px; color: #ff4a3a; text-shadow: 0 0 12px rgba(255, 60, 40, 0.8); }
+.sc-runes i { font-style: normal; animation: sc-rune 1.4s ease-in-out infinite; animation-delay: calc(var(--n, 0) * 0.2s); }
+.sc-runes i:nth-child(2) { animation-delay: 0.2s; } .sc-runes i:nth-child(3) { animation-delay: 0.4s; } .sc-runes i:nth-child(4) { animation-delay: 0.6s; }
+@keyframes sc-rune { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-6px); } }
+
+.sc-stamp { display: flex; align-items: center; gap: 18px; padding: 10px 16px; background: rgba(0, 0, 0, 0.45); border: 2px solid #7a3a2a; animation: pr-pop 0.5s ease-out; }
+.sc-stamp.good { border-color: #94d894; box-shadow: 0 0 16px rgba(140, 220, 140, 0.25); }
+.sc-stamp.ok { border-color: var(--gold-hi); }
+.sc-stamp.bad { border-color: #f07a6a; }
+.sc-score { display: flex; align-items: baseline; font-family: "Cinzel", Georgia, serif; }
+.sc-score b { font-size: 54px; line-height: 1; color: #f8efd8; text-shadow: 3px 3px 0 #000; }
+.sc-stamp.good .sc-score b { color: #c8f0c8; }
+.sc-stamp.bad .sc-score b { color: #ffb0a0; }
+.sc-score span { font-size: 20px; opacity: 0.7; margin-left: 2px; }
+.sc-note { display: flex; flex-direction: column; gap: 2px; }
+.sc-note b { font-family: "Cinzel", Georgia, serif; font-size: 22px; color: var(--title); }
+.sc-note span { font-size: 14px; opacity: 0.75; }
+.sc-note .sc-by { font-family: "Pixelify Sans", monospace; font-size: 12px; color: #ffb08a; opacity: 0.9; }
+.sc-crit { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 16px; }
+.sc-crit > div { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: baseline; }
+.sc-crit-name { font-size: 15px; } .sc-crit-name b { color: #f8efd8; }
+.sc-crit-pts { font-family: "Pixelify Sans", monospace; color: var(--gold-hi); }
+.sc-crit .pr-bar { grid-column: 1 / -1; margin-top: 0; }
+.sc-crit-com { grid-column: 1 / -1; font-size: 13px; opacity: 0.7; font-style: italic; }
+.sc-h { margin: 6px 0 0; font-family: "Cinzel", Georgia, serif; font-size: 17px; color: var(--title); }
+.sc-errors { display: flex; flex-direction: column; gap: 6px; }
+.sc-errors > div { padding: 5px 10px; background: rgba(0, 0, 0, 0.32); border-left: 3px solid #a0302a; font-size: 16px; }
+.sc-errors small { display: block; font-size: 13px; opacity: 0.75; }
+.sc-typ { font-family: "Pixelify Sans", monospace; font-size: 11px; padding: 0 5px; margin-right: 8px; background: #3a1410; border: 1px solid #7a3a2a; vertical-align: 2px; }
+.sc-orig { color: #ffb0a0; text-decoration: line-through; text-decoration-color: rgba(255, 120, 100, 0.6); }
+.sc-fix { color: #c8f0c8; font-weight: 700; }
+.sc-tips { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.45; }
+.sc-texts { font-size: 15px; background: rgba(0, 0, 0, 0.3); border: 1px solid #4a3a1a; padding: 6px 12px; }
+.sc-texts summary { cursor: pointer; color: var(--gold-hi); }
+.sc-texts h5 { margin: 8px 0 2px; font-family: "Cinzel", Georgia, serif; font-size: 14px; color: var(--title); }
+.sc-texts p { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+.sc-texts p.orig { opacity: 0.7; }
+.sc-hs.good { color: #94d894; } .sc-hs.ok { color: var(--gold-hi); } .sc-hs.bad { color: #f09494; }
+@media (max-width: 760px) {
+  .sc-stufen { grid-template-columns: 1fr; }
+  .sc-portrait { width: 84px; }
+  .sc-score b { font-size: 40px; }
+}

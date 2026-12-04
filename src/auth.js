@@ -6,11 +6,12 @@
 (function () {
   const GAME = [
     'src/stats.js', 'src/input.js', 'src/agents.js',
-    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js', 'src/rooms/afueras.js',
-    'src/data/artikel-words.js', 'src/rooms/artikel.js', 'src/data/themen.js',
-    'src/practice.js', 'src/battle.js', 'src/leaderboard.js', 'src/hero.js', 'src/world3d.js', 'src/player.js', 'src/main.js',
+    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js', 'src/rooms/demon-art.js', 'src/rooms/afueras.js',
+    'src/rooms/mazmorra.js',
+    'src/data/artikel-words.js', 'src/rooms/artikel.js', 'src/data/themen.js', 'src/data/schreiben-themen.js',
+    'src/practice.js', 'src/battle.js', 'src/leaderboard.js', 'src/hero.js', 'src/schreiben.js', 'src/world3d.js', 'src/player.js', 'src/main.js',
   ];
-  const KEYS = ['ws423.practice', 'ws423.stats', 'ws423.difficulty', 'ws423.artikel', 'ws423.hero']; // datos de la partida
+  const KEYS = ['ws423.practice', 'ws423.stats', 'ws423.difficulty', 'ws423.artikel', 'ws423.hero', 'ws423.schreiben']; // datos de la partida
   const OWNER = 'ws423.owner';       // de quién son los datos guardados en este navegador
   const DOMAIN = 'jugadores.ws423.app';
   const NICK_RE = /^[A-Za-z0-9_-]{3,16}$/;
@@ -368,6 +369,11 @@
     get guest() { return guest || !user; },
     get online() { return !!(sb && user); },
     sync, top, logout,
+    // Token de la sesión, para las funciones de /api que necesitan saber quién juega
+    async token() {
+      if (!sb || !user) return null;
+      try { const { data } = await sb.auth.getSession(); return data && data.session ? data.session.access_token : null; } catch (e) { return null; }
+    },
     lastSync: () => lastSync,
   };
 
