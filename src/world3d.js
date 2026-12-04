@@ -241,12 +241,15 @@
       }
       modelObjs.push(...ring);
     }
+    for (const m of d.models || []) modelObjs.push({ m3d: m });   // modelos sin sprite 2D (antorchas, tarima de runas…)
     // Modelos 3D con texturas pixel art (fijos: no giran con la cámara)
     if (modelObjs.length) {
       w.models = buildModels(modelObjs, w);
       scene.add(w.models);
       for (const o of modelObjs) {
-        const m = o.m3d, rr = m.blob || (m.kind === 'tree' ? Math.max(5, m.h * 0.36) : 8);
+        const m = o.m3d;
+        if (m.blob === 0) continue;
+        const rr = m.blob || (m.kind === 'tree' ? Math.max(5, m.h * 0.36) : 8);
         addBlob(blobs, m.x, m.z, rr, rr * 0.8);
       }
     }
@@ -467,6 +470,22 @@
       red: () => tex('red', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#b8322a'); px(g, 0, 0, 4, 1, '#d8483a'); }),
       orange: () => tex('orange', 4, 4, (g) => px(g, 0, 0, 4, 4, '#e8923f')),
       sign: () => tex('sign', 16, 6, (g) => { px(g, 0, 0, 16, 6, '#8b5a32'); px(g, 0, 0, 16, 1, '#a8703f'); px(g, 2, 3, 10, 1, '#4e2f19'); px(g, 14, 1, 1, 1, '#c9a227'); px(g, 14, 4, 1, 1, '#c9a227'); }),
+      // Mazmorra: piedra oscura violácea, fuste de columna, páginas del libro, hueso
+      dstone: () => tex('dstone', 16, 16, (g) => {
+        px(g, 0, 0, 16, 16, '#1e1b20');
+        for (let r = 0; r < 3; r++) for (let x = -(r % 2) * 4; x < 16; x += 8) { px(g, x, r * 6, 7, 5, ['#4b454d', '#433d45', '#544d56'][Math.floor(hash(x, r) * 3)]); px(g, x, r * 6, 7, 1, '#625b64'); }
+      }),
+      dstoneTop: () => tex('dstoneTop', 8, 8, (g) => { noise(g, 8, 8, ['#4b454d', '#433d45', '#3e3840'], 11); px(g, 0, 0, 8, 1, '#625b64'); }),
+      dcol: () => tex('dcol', 16, 32, (g) => {
+        for (let x = 0; x < 16; x++) px(g, x, 0, 1, 32, x < 4 ? '#544d56' : x > 11 ? '#37323a' : '#433d45');
+        for (let y = 3; y < 32; y += 7) px(g, 0, y, 16, 1, '#2a262c');
+        px(g, 6, 12, 1, 4, '#26222a'); px(g, 7, 15, 1, 3, '#26222a');
+      }),
+      page: () => tex('page', 10, 8, (g) => { px(g, 0, 0, 10, 8, '#e8dcbc'); for (let y = 1; y < 8; y += 2) px(g, 1, y, 7 - (y % 3), 1, '#a89a7a'); }),
+      pageGlow: () => tex('pageGlow', 10, 8, (g) => { px(g, 0, 0, 10, 8, '#2a2418'); px(g, 1, 1, 3, 1, '#ff7a4a'); px(g, 5, 3, 3, 1, '#ff7a4a'); px(g, 2, 5, 4, 1, '#ff9a6a'); }),
+      paper: () => tex('paper', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#efe6cf'); px(g, 0, 3, 4, 1, '#d8ccb0'); }),
+      bone: () => tex('bone', 4, 4, (g) => { px(g, 0, 0, 4, 4, '#d8cdb5'); px(g, 0, 0, 4, 1, '#efe6d0'); px(g, 3, 1, 1, 3, '#b9ae98'); }),
+      skull: () => tex('skull', 6, 6, (g) => { px(g, 0, 0, 6, 6, '#d8cdb5'); px(g, 0, 0, 6, 1, '#efe6d0'); px(g, 1, 2, 2, 2, '#1a1210'); px(g, 4, 2, 1, 2, '#1a1210'); px(g, 3, 4, 1, 1, '#4a3a2a'); px(g, 1, 5, 4, 1, '#9a8f78'); }),
       // Capa de pino: punta nevada arriba, agujas verdes con franjas oscuras y borde nevado abajo
       pine: (dark) => tex('pine' + dark, 32, 32, (g) => {
         for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
@@ -490,6 +509,12 @@
       dark: () => mat('dark', T.dark()),
       red: () => mat('red', T.red()),
       orange: () => mat('orange', T.orange(), { emissiveIntensity: 0.3 }),
+      dstone: () => mat('dstone', T.dstone(), { emissiveIntensity: 0.22 }),
+      dstoneTop: () => mat('dstoneTop', T.dstoneTop(), { emissiveIntensity: 0.22 }),
+      dcol: () => mat('dcol', T.dcol(), { emissiveIntensity: 0.22 }),
+      paper: () => mat('paper', T.paper(), { emissiveIntensity: 0.3 }),
+      bone: () => mat('bone', T.bone(), { emissiveIntensity: 0.25 }),
+      skull: () => mat('skull', T.skull(), { emissiveIntensity: 0.25 }),
     };
     // caja con la cara de arriba nevada (o con otro material arriba)
     const topped = (side, top) => [side, side, top, side, side, side];
@@ -622,8 +647,118 @@
         add(B(9, 2, 9), M.iron(), x, 1, z);
         add(C(1.2, 1.4, 9, 6), M.iron(), x, 6.5, z);
         add(C(6.5, 4, 4, 10), [M.iron(), new THREE.MeshBasicMaterial({ map: T.coals() }), M.iron()], x, 12, z);
-        add(new THREE.TorusGeometry(6.4, 0.6, 4, 12), M.snow(), x, 14, z, 0, Math.PI / 2);
+        add(new THREE.TorusGeometry(6.4, 0.6, 4, 12), m.snow === false ? M.iron() : M.snow(), x, 14, z, 0, Math.PI / 2);
         flames(x, 14, z, 20, 26, RED_FIRE, m.seed || 0);
+      },
+
+      // ---- Mazmorra ----
+      // Atril de escritura: pedestal de piedra, tablero inclinado, libro abierto con letras que brillan,
+      // tintero con pluma y dos velas
+      pult(m) {
+        const { x, z } = m;
+        const ds = M.dstone();
+        add(B(18, 3, 10), topped(ds, M.dstoneTop()), x, 1.5, z);
+        add(B(7, 15, 6), ds, x, 10.5, z);
+        add(B(11, 2, 9), ds, x, 17.5, z);
+        const tilt = new THREE.Group();
+        tilt.position.set(x, 19.5, z);
+        tilt.rotation.x = 0.32;                         // inclinado hacia quien escribe
+        group.add(tilt);
+        const put = (geo, mm, px_, py, pz, rz = 0) => { const me = new THREE.Mesh(geo, mm); me.position.set(px_, py, pz); me.rotation.z = rz; tilt.add(me); return me; };
+        put(B(25, 2, 11), M.wood(), 0, 0, 0);
+        const pageMat = new THREE.MeshPhongMaterial({ map: T.page(), specular: 0, shininess: 0, flatShading: true, emissive: 0xffffff, emissiveMap: T.pageGlow(), emissiveIntensity: 0.7 });
+        (w.flick = w.flick || []).push({ mat: pageMat, base: 0.7, seed: 4, slow: true });
+        const leftP = put(B(10.5, 1.2, 8), [M.paper(), M.paper(), pageMat, M.paper(), M.paper(), M.paper()], -5.4, 1.5, 0, 0.07);
+        const rightP = put(B(10.5, 1.2, 8), [M.paper(), M.paper(), pageMat, M.paper(), M.paper(), M.paper()], 5.4, 1.5, 0, -0.07);
+        void leftP; void rightP;
+        put(B(1.6, 1.8, 8.4), M.red(), 0, 1.2, 0);
+        put(B(3, 3, 3), M.dark(), 10.5, 2.4, -2);
+        put(B(0.7, 10, 0.7), M.white(), 11.5, 6.5, -2, -0.45);
+        // velas en platillos de hierro
+        for (const s of [-1, 1]) {
+          add(C(2.2, 2.2, 0.6, 8), M.iron(), x + s * 14, 21, z + 1);
+          add(C(1, 1, 5, 8), M.paper(), x + s * 14, 23.8, z + 1);
+          flames(x + s * 14, 26.2, z + 1, 6, 9, FIRE, s + 2, 0.8);
+        }
+      },
+      // Tarima del círculo de runas: disco de piedra con runas rojas que laten (lienzo animado)
+      // y runas sueltas que flotan dando vueltas alrededor del atril
+      dais(m) {
+        const { x, z, r } = m;
+        const S = 128;
+        const ct = canvasTex(S, S);
+        const topMat = new THREE.MeshPhongMaterial({ map: ct.tex, specular: 0, shininess: 0, emissive: 0xffffff, emissiveMap: ct.tex, emissiveIntensity: 1 });
+        add(C(r, r + 1, 1.6, 40), [M.dstone(), topMat, M.dark()], x, 0.8, z);   // baja: el jugador la pisa
+        add(C(r + 4, r + 5, 0.7, 40), [M.dstone(), M.dstoneTop(), M.dark()], x, 0.35, z);
+        const glyph = (g, gx, gy, seed, col, sc = 1) => {
+          g.fillStyle = col;
+          for (let i = 0; i < 15; i++) if (((seed * 2654435761) >>> i) & 1) g.fillRect(gx + (i % 3) * sc, gy + Math.floor(i / 3) * sc, sc, sc);
+        };
+        const c = S / 2;
+        w.anims.push((t) => {
+          const g = ct.g;
+          const p = 0.55 + 0.45 * Math.sin(t * 1.8);
+          g.fillStyle = '#211c22'; g.fillRect(0, 0, S, S);
+          for (let i = 0; i < 260; i++) { g.fillStyle = hash(i, 3) < 0.5 ? '#2a252c' : '#19151a'; g.fillRect(Math.floor(hash(i, 5) * S), Math.floor(hash(i, 7) * S), 2, 1); }
+          const ring = (rad, a) => { g.fillStyle = `rgba(220,40,32,${a})`; for (let k = 0; k < 360; k++) { const an = k * Math.PI / 180; g.fillRect(Math.round(c + Math.cos(an) * rad), Math.round(c + Math.sin(an) * rad), 1, 1); } };
+          ring(c - 4, 0.55 + 0.35 * p); ring(c - 5, 0.3 + 0.3 * p); ring(c - 20, 0.35 + 0.3 * p);
+          // estrella de cinco puntas
+          g.fillStyle = `rgba(190,25,30,${0.35 + 0.3 * p})`;
+          for (let k = 0; k < 5; k++) {
+            const a0 = -Math.PI / 2 + (k * 4 * Math.PI) / 5, a1 = -Math.PI / 2 + ((k + 1) * 4 * Math.PI) / 5, R = c - 21;
+            for (let s = 0; s <= 1; s += 0.01) g.fillRect(Math.round(c + Math.cos(a0) * R + (Math.cos(a1) - Math.cos(a0)) * R * s), Math.round(c + Math.sin(a0) * R + (Math.sin(a1) - Math.sin(a0)) * R * s), 1, 1);
+          }
+          // runas en la banda exterior, que giran despacio; una ola de luz las recorre
+          for (let k = 0; k < 16; k++) {
+            const an = (k / 16) * Math.PI * 2 + t * 0.12, rr = c - 12;
+            const lit = (Math.floor(t * 4) + k) % 16 < 3;
+            glyph(g, Math.round(c + Math.cos(an) * rr) - 3, Math.round(c + Math.sin(an) * rr) - 5, 0x1234 + k * 977, lit ? '#ffc890' : `rgba(230,60,40,${0.55 + 0.4 * p})`, 2);
+          }
+          ct.tex.needsUpdate = true;
+        });
+        // runas flotantes (sprites que brillan, con mezcla aditiva)
+        const spr = [];
+        for (let k = 0; k < 8; k++) {
+          const gt = canvasTex(5, 7);
+          glyph(gt.g, 1, 1, 0x9e37 + k * 1231, '#ff6a4a');
+          gt.tex.needsUpdate = true;
+          const sm = new THREE.SpriteMaterial({ map: gt.tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+          const s = new THREE.Sprite(sm);
+          s.scale.set(5.5, 7.7, 1);
+          group.add(s);
+          spr.push(s);
+        }
+        w.anims.push((t) => spr.forEach((s, k) => {
+          const an = t * 0.35 + (k / spr.length) * Math.PI * 2;
+          s.position.set(x + Math.cos(an) * (r - 8), 12 + Math.sin(t * 1.7 + k) * 3, z + Math.sin(an) * (r - 8));
+          s.material.opacity = 0.55 + 0.45 * Math.sin(t * 2.3 + k * 1.3);
+        }));
+      },
+      // Columna de piedra con cadena y grillete
+      pillar(m) {
+        const { x, z } = m;
+        add(B(18, 6, 18), topped(M.dstone(), M.dstoneTop()), x, 3, z);
+        add(C(6.5, 7, 42, 8), M.dcol(), x, 27, z);
+        add(B(18, 7, 18), topped(M.dstone(), M.dstoneTop()), x, 51.5, z);
+        add(B(14, 3, 14), M.dstone(), x, 46.5, z);
+        const cx = x + (m.seed % 2 ? 4 : -4), cz = z + 7.4;
+        for (let k = 0; k < 8; k++) add(B(k % 2 ? 0.8 : 1.6, 2.4, k % 2 ? 1.6 : 0.8), M.iron(), cx, 46 - k * 2.4, cz);
+        add(B(4, 2, 2.4), M.iron(), cx, 26, cz);
+      },
+      // Montón de calaveras y huesos
+      bones(m) {
+        const { x, z } = m;
+        const skull = [M.bone(), M.bone(), M.bone(), M.bone(), M.skull(), M.bone()];
+        for (const [dx, dz, dy, ry] of [[-5, 0, 0, 0.2], [3, 1, 0, -0.3], [-1, -2, 4, 0.1], [6, -3, 0, 0.5], [-8, -2, 0, -0.6]]) add(B(4.5, 4.2, 4.5), skull, x + dx, 2.1 + dy, z + dz, ry);
+        for (const [dx, dz, ry] of [[-2, 4, 0.4], [5, 3, -0.9], [-9, 3, 1.2]]) add(B(8, 1.4, 1.4), M.bone(), x + dx, 0.7, z + dz, ry);
+      },
+      // Antorcha de pared: soporte de hierro, palo inclinado hacia la sala y llama
+      torch(m) {
+        const { x, z, y = 27 } = m;
+        add(B(5, 1.5, 4), M.iron(), x, y, z + 1);
+        add(B(1.6, 8, 1.6), M.bark(), x, y + 3, z + 2.2, 0, 0.3);
+        add(B(3, 2, 3), M.iron(), x, y + 6.6, z + 3.2, 0, 0.3);
+        flames(x, y + 7, z + 3.6, 12, 16, FIRE, x * 0.1, 0.9);
       },
     };
 

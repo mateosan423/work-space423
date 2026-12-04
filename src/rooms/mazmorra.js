@@ -15,6 +15,7 @@
   const BRAZ = [{ x: 7.5 * T, y: 3 * T + 4 }, { x: 14.5 * T, y: 3 * T + 4 }];
   const TORCHES = [2.5, 5.5, 16.5, 19.5];
   const GATE_X0 = 9 * T, GATE_W = 4 * T;                // portón sellado en la pared del fondo
+  const in3d = () => !!(G.World3D && G.World3D.isActive());
 
   const FLOOR = ['#2b272c', '#322d33', '#28242a'];
   const WALL = ['#3a353b', '#433d44', '#35313a'];
@@ -210,13 +211,14 @@
     // --- Antorchas de la pared del fondo ---
     TORCHES.forEach((tx, i) => {
       const x = Math.round(tx * T), y = 14;
-      room.under.push({ draw(g, t) { K.torch(g, x, y, t, i * 1.7); } });
+      room.under.push({ draw(g, t) { if (!in3d()) K.torch(g, x, y, t, i * 1.7); } });   // en 3D la antorcha es un modelo
       room.light(x, y + 4, 70, 0.7, [255, 150, 80]);
     });
 
     // --- Círculo de runas alrededor del atril ---
     room.under.push({
       draw(g, t) {
+        if (in3d()) return;                       // en 3D el círculo es una tarima de piedra con runas
         const { x, y, rx, ry } = RUNES;
         const p = 0.55 + 0.45 * Math.sin(t * 1.8);
         g.globalCompositeOperation = 'lighter';
@@ -241,7 +243,7 @@
 
     // --- Atril de escritura (Schreibpult): abre el apartado Schreiben ---
     room.solid(PULT.x - 9, PULT.y - 4, 18, 4);
-    room.objects.push({ sortY: PULT.y, bb: [PULT.x - 15, PULT.y - 36, PULT.x + 16, PULT.y + 4], anim: true, draw(g, t) { pult(g, PULT.x, PULT.y, t); } });
+    room.objects.push({ sortY: PULT.y, bb: [PULT.x - 15, PULT.y - 36, PULT.x + 16, PULT.y + 4], anim: true, m3d: { kind: 'pult', x: PULT.x, z: PULT.y - 3, blob: 10 }, draw(g, t) { pult(g, PULT.x, PULT.y, t); } });
     let P = null, cooldown = 0;
     room.update = (dt, player) => { P = player; cooldown = Math.max(0, cooldown - dt); };
     room.interact('Schreibpult · escribir', '', PULT.x, PULT.y + 6, 24, (api) => {
@@ -254,19 +256,19 @@
     // --- Pebeteros junto al portón ---
     BRAZ.forEach((B, i) => {
       room.solid(B.x - 5, B.y - 3, 10, 3);
-      room.objects.push({ sortY: B.y, bb: [B.x - 8, B.y - 40, B.x + 9, B.y + 3], anim: true, draw(g, t) { G.DemonArt.brazier(g, B.x, B.y, t, i * 5); } });
+      room.objects.push({ sortY: B.y, bb: [B.x - 8, B.y - 40, B.x + 9, B.y + 3], anim: true, m3d: { kind: 'brazier', x: B.x, z: B.y - 1, seed: i * 5, snow: false, blob: 6 }, draw(g, t) { G.DemonArt.brazier(g, B.x, B.y, t, i * 5); } });
       room.light(B.x, B.y - 16, 76, 0.85, [255, 80, 40]);
     });
 
     // --- Columnas y huesos ---
     PILLARS.forEach((p, i) => {
       room.solid(p.x - 8, p.y - 5, 16, 5);
-      room.objects.push({ sortY: p.y, bb: [p.x - 10, p.y - 55, p.x + 13, p.y + 4], draw(g) { pillar(g, p.x, p.y, i); } });
+      room.objects.push({ sortY: p.y, bb: [p.x - 10, p.y - 55, p.x + 13, p.y + 4], m3d: { kind: 'pillar', x: p.x, z: p.y - 3, seed: i, blob: 12 }, draw(g) { pillar(g, p.x, p.y, i); } });
     });
     for (const [bx, by] of [[2.6 * T, 7.5 * T], [19.4 * T, 8 * T], [7 * T, 11.2 * T]]) {
       const x = Math.round(bx), y = Math.round(by);
       room.solid(x - 8, y - 3, 16, 3);
-      room.objects.push({ sortY: y, bb: [x - 12, y - 10, x + 11, y + 3], draw(g) { bones(g, x, y); } });
+      room.objects.push({ sortY: y, bb: [x - 12, y - 10, x + 11, y + 3], m3d: { kind: 'bones', x, z: y - 2, blob: 9 }, draw(g) { bones(g, x, y); } });
     }
     room.interact('Calaveras', '«der Schädel» = la calavera · «der Knochen» = el hueso.\nAventureros que no entregaron sus deberes…', 2.6 * T, 7.5 * T, 18);
 
@@ -276,6 +278,10 @@
       kind: 'indoor',
       yaw: 0,
       wallH: 50,
+      models: [
+        { kind: 'dais', x: RUNES.x, z: RUNES.y, r: 46, blob: 0 },
+        ...TORCHES.map((tx) => ({ kind: 'torch', x: Math.round(tx * T), z: 2 * T, blob: 0 })),
+      ],
       lights: [
         ...TORCHES.map((tx) => ({ x: Math.round(tx * T), z: 2 * T + 5, h: 32, color: 0xff9a50, intensity: 1.0, distance: 110, glow: 16, flicker: 0.12 })),
         ...BRAZ.map((B) => ({ x: B.x, z: B.y, h: 20, color: 0xff4a24, intensity: 1.4, distance: 120, glow: 22, flicker: 0.2 })),
