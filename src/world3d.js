@@ -351,7 +351,7 @@
     return w;
   }
 
-  // Paredes de una sala interior (el pasillo). La pared del fondo usa la franja de arriba del mapa 2D,
+  // Paredes de una sala interior (la taberna, la posada…). La pared del fondo usa la franja de arriba del mapa 2D,
   // con sus puertas y antorchas animadas (se redibuja cada fotograma); el murete de delante usa la franja
   // de abajo (puertas cerradas); las paredes laterales son de piedra y la izquierda tiene la puerta «Üben».
   function buildWalls(room, d) {
@@ -534,7 +534,7 @@
     }
     paintLeft(0);
     const leftMesh = new THREE.Mesh(new THREE.PlaneGeometry(SL, HW), wallMat(left.tex));
-    leftMesh.rotation.y = Math.PI / 2;               // mira hacia +x (hacia el pasillo)
+    leftMesh.rotation.y = Math.PI / 2;               // mira hacia +x (hacia dentro de la sala)
     leftMesh.position.set(T, HW / 2, (SZ0 + SZ1) / 2);
     group.add(leftMesh);
     const rightMesh = new THREE.Mesh(new THREE.PlaneGeometry(SL, HW), wallMat(right.tex));

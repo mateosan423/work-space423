@@ -1,5 +1,5 @@
 // Kit común para construir salas: paleta, utilidades y la "fábrica" de salas.
-// Cada sala vive en su propio archivo (rooms/taberna.js, rooms/pasillo.js...) y se registra en G.Rooms.
+// Cada sala vive en su propio archivo (rooms/taberna.js, rooms/afueras.js...) y se registra en G.Rooms.
 (function () {
   const T = G.TILE;
   const { rect, ell } = G.px;

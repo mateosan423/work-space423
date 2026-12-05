@@ -6,9 +6,9 @@
 (function () {
   const GAME = [
     'src/stats.js', 'src/input.js', 'src/agents.js',
-    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/pasillo.js', 'src/rooms/demon-art.js', 'src/rooms/afueras.js', 'src/rooms/costa.js', 'src/rooms/atlantis.js', 'src/rooms/panteon.js', 'src/rooms/quemado.js', 'src/rooms/infierno.js', 'src/rooms/posada.js',
+    'src/rooms/kit.js', 'src/rooms/taberna.js', 'src/rooms/demon-art.js', 'src/rooms/afueras.js', 'src/rooms/costa.js', 'src/rooms/atlantis.js', 'src/rooms/panteon.js', 'src/rooms/quemado.js', 'src/rooms/infierno.js', 'src/rooms/posada.js',
     'src/rooms/mazmorra.js',
-    'src/data/artikel-words.js', 'src/rooms/artikel.js', 'src/data/themen.js', 'src/data/schreiben-themen.js',
+    'src/data/themen.js', 'src/data/schreiben-themen.js',
     'src/practice.js', 'src/battle.js', 'src/leaderboard.js', 'src/hero.js', 'src/schreiben.js', 'src/models-sea.js', 'src/models-ash.js', 'src/models-hell.js', 'src/models-npc.js', 'src/world3d.js', 'src/player.js', 'src/main.js',
   ];
   const KEYS = ['ws423.practice', 'ws423.stats', 'ws423.difficulty', 'ws423.artikel', 'ws423.hero', 'ws423.schreiben']; // datos de la partida

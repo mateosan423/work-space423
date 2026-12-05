@@ -1,10 +1,9 @@
-// Sala: La Taberna (32x22 casillas). La puerta de abajo lleva al pasillo; la de la derecha, a las afueras.
+// Sala: La Taberna (32x22 casillas). La puerta de la derecha lleva a las afueras; la de la izquierda, al bosque quemado.
 (function () {
   const K = G.RoomKit;
   const { T, C, BOTTLES, OL, SH, rect, ell, rng, pick, bottle, mug, candle, flame } = K;
   const MW = 32, MH = 22;
   const WW = MW * T, WH = MH * T;
-  const DOOR_X = 15 * T, DOOR_Y = WH - T; // puerta hacia el pasillo
   // Puerta de la pared derecha hacia las afueras (casillas de pared 31,11 y 31,12)
   const OUT_TY = 11, OUT_Y0 = OUT_TY * T, OUT_Y1 = (OUT_TY + 2) * T, OUT_CY = (OUT_Y0 + OUT_Y1) / 2;
 
@@ -118,10 +117,6 @@
     }
     for (let x = rx0 + 1; x < rx0 + rw - 1; x += 2) { rect(g, x, ry0 - 1, 1, 1, C.rugFringe); rect(g, x, ry0 + rh, 1, 1, C.rugFringe); }
 
-    // Felpudo junto a la puerta
-    rect(g, DOOR_X + 2, DOOR_Y - 9, 2 * T - 4, 8, '#5a4632');
-    for (let x = DOOR_X + 4; x < DOOR_X + 2 * T - 4; x += 3) rect(g, x, DOOR_Y - 8, 1, 6, '#3e2f22');
-
     // Pared del fondo
     rect(g, 0, 0, WW, 2 * T, C.wallFace);
     for (let x = 0; x < WW; x += 16) { rect(g, x, 4, 1, 2 * T - 4, C.wallPanel); rect(g, x + 1, 4, 1, 2 * T - 4, C.wallPanelHi); }
@@ -191,21 +186,7 @@
     room.staticCanvas = buildStatic();
     room.spawns = {
       inicio: { x: 16 * T, y: Math.round(18.6 * T), dir: 'down' },
-      desdePasillo: { x: 16 * T, y: 20 * T, dir: 'up' },
     };
-
-    // --- Puerta al pasillo: se abre al acercarse y se cruza caminando ---
-    room.open(15, MH - 1); room.open(16, MH - 1);
-    room.exit(DOOR_X, DOOR_Y + 5, 2 * T, T - 5, 'pasillo', 'desdeTaberna');
-    let doorOpen = 0;
-    room.under.push({
-      draw(g, t, player, dt) {
-        const near = Math.abs(player.x - (DOOR_X + T)) < 22 && player.y > DOOR_Y - 26;
-        doorOpen = Math.max(0, Math.min(1, doorOpen + (near ? 1 : -1) * dt * 6));
-        K.bottomDoor(g, DOOR_X, DOOR_Y, doorOpen, false);
-      },
-    });
-    room.interact('Puerta al pasillo', '', DOOR_X + T, DOOR_Y - 6, 22, 'pasillo:desdeTaberna');
 
     // --- Puerta a las afueras (pared derecha): al abrirse se ve la noche nevada ---
     room.spawns.desdeAfueras = { x: WW - T - 14, y: OUT_CY + 4, dir: 'left' };

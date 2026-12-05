@@ -1,7 +1,7 @@
 // Sala: La mazmorra del demonio (22x13 casillas). Se entra por la puerta del demonio de las afueras.
 // En el centro, dentro de un círculo de runas, está el «Schreibpult»: el atril donde se escriben y califican
 // los textos (apartado Schreiben). Al fondo, el portón sellado tras el que duerme el jefe (próximamente).
-// Se ve en 3D con texturas 2D, como el pasillo.
+// Se ve en 3D con texturas 2D, como la taberna.
 (function () {
   const K = G.RoomKit;
   const { T, OL, SH, rect, ell, rng, pick } = K;

@@ -138,13 +138,6 @@
   // Lo que las salas pueden usar desde su lógica (room.update / room.onEnter)
   const api = {
     openDialog: (name, text) => openDialog({ name, desc: text, x: player.x, y: player.y - 4, r: 1e9 }),
-    // Menú de práctica (no cambia de sala): el juego se pausa mientras está abierto
-    openPractice: (onClose) => {
-      closeDialog();
-      promptEl.classList.add('hidden');
-      player.moving = false;
-      G.Practice.open(onClose);
-    },
     // Schreibstube de la mazmorra (redacciones que se califican)
     openSchreiben: (onClose) => {
       closeDialog();
