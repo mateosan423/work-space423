@@ -605,6 +605,81 @@
       room.interact('Tabla de clasificación', '', bx, by - 4, 24, () => G.Leaderboard.open());
     }
 
+    // --- Clientes y personal (NPC): figuras 3D de src/models-npc.js. Al hablarles (E) dicen una frase
+    // en alemán (nivel B1, con la traducción); cada vez que les hablas dicen la siguiente ---
+    {
+      const seatOf = (id) => G.Agents.seats.find((s) => s.id === id && s.room === 'taberna');
+      const npc = (who, name, lines, m3d, opt = {}) => {
+        let i = 0;
+        const it = {
+          name, desc: '', x: opt.ix ?? m3d.x, y: opt.iy ?? m3d.z, r: opt.r || 20,
+          action: (api) => { api.openDialog(name, lines[i % lines.length]); i++; },
+        };
+        room.interactables.push(it);
+        if (opt.solid) room.solid(m3d.x - 4, m3d.z - 2, 8, 4);
+        room.objects.push({ sortY: m3d.z, m3d: Object.assign({ kind: 'npc', who, blob: 0, it }, m3d), draw() {} });
+      };
+      const at = (id, extra) => { const s = seatOf(id); return Object.assign({ x: s.x, z: s.y, facing: s.dir }, extra); };
+
+      npc('wirt', 'Bruno, el tabernero', [
+        'Guten Abend! Was darf es sein? Heute habe ich ein frisches Dunkelbier, falls du Lust hast.\n(¡Buenas noches! ¿Qué va a ser? Hoy tengo cerveza negra fresca, si te apetece.)',
+        'Seitdem es so kalt geworden ist, kommen jeden Abend mehr Gäste. Das freut mich natürlich.\n(Desde que hace tanto frío, cada noche vienen más clientes. Eso me alegra, claro.)',
+        'Wenn du etwas über die Gegend wissen willst, frag am besten den alten Otto am Kamin.\n(Si quieres saber algo de la zona, lo mejor es preguntarle al viejo Otto junto a la chimenea.)',
+      ], { x: 6.5 * T, z: Math.round(4.3 * T) }, { ix: 6.5 * T, iy: 6 * T, solid: true });
+
+      npc('kellnerin', 'Greta, la camarera', [
+        'Vorsicht, heiß! … Ach, entschuldige, ich habe dich gar nicht gesehen.\n(¡Cuidado, que quema! … Ay, perdona, no te había visto.)',
+        'Ich arbeite hier, seit ich sechzehn bin. Am liebsten mag ich die Abende, an denen Fritz spielt.\n(Trabajo aquí desde los dieciséis. Lo que más me gusta son las noches en que toca Fritz.)',
+        'Falls du Hunger hast: Die Suppe von heute ist mit Kartoffeln und Speck. Die kann ich dir empfehlen.\n(Por si tienes hambre: la sopa de hoy es de patata y tocino. Te la recomiendo.)',
+      ], { path: [[15 * T, 7.2 * T], [28.5 * T, 7.2 * T], [28.5 * T, 12.6 * T], [15 * T, 12.6 * T]].map(([x, z]) => [Math.round(x), Math.round(z)]), x: 15 * T, z: Math.round(7.2 * T) });
+
+      const mesa1 = { x: Math.round(5.5 * T), z: 11 * T - 4 };
+      npc('karten', 'Jörg', [
+        'Pst! Stör mich jetzt nicht, ich habe gerade richtig gute Karten.\n(¡Chist! No me molestes ahora, tengo muy buenas cartas.)',
+        'Paul behauptet, er hätte noch nie verloren. Das glaube ich ihm kein Wort.\n(Paul dice que nunca ha perdido. No me creo ni una palabra.)',
+        'Wer verliert, muss die nächste Runde bezahlen. So sind die Regeln.\n(El que pierde paga la siguiente ronda. Así son las reglas.)',
+      ], at('mesa1-izq', { v: 0, table: mesa1 }));
+      npc('karten', 'Paul', [
+        'Wenn ich diese Runde gewinne, lade ich alle auf ein Bier ein. Na ja, vielleicht.\n(Si gano esta ronda, invito a todos a una cerveza. Bueno, quizás.)',
+        'Hast du Lust mitzuspielen? Du müsstest aber vorher die Regeln lernen.\n(¿Te apetece jugar? Aunque antes tendrías que aprender las reglas.)',
+        'Jörg schaut immer so ernst, wenn er schlechte Karten hat. Haha!\n(Jörg siempre pone cara seria cuando tiene malas cartas. ¡Jaja!)',
+      ], at('mesa1-der', { v: 1 }));
+
+      npc('barde', 'Fritz, el bardo', [
+        'Hörst du die Melodie? Ich habe sie letzten Winter in den Bergen geschrieben.\n(¿Oyes la melodía? La compuse el invierno pasado en las montañas.)',
+        'Früher bin ich durch das ganze Land gereist, aber hier gefällt es mir am besten.\n(Antes viajaba por todo el país, pero aquí es donde más me gusta.)',
+        'Sag mir ein deutsches Wort, und ich mache daraus ein Lied!\n(¡Dime una palabra en alemán y la convierto en una canción!)',
+      ], { x: Math.round(28.3 * T), z: Math.round(4.9 * T), ry: -0.45 }, { solid: true });
+
+      {
+        const s = seatOf('chimenea-1');
+        room.solid(s.x - 6, s.y - 6, 12, 10);
+        npc('opa', 'Opa Otto', [
+          'Setz dich ruhig zu mir. Als ich so jung war wie du, gab es hier noch Wölfe im Wald.\n(Siéntate conmigo, tranquilo. Cuando yo era tan joven como tú, aquí todavía había lobos en el bosque.)',
+          'Man erzählt sich, dass unter dem Meer eine versunkene Stadt liegt. Ich habe sie nie gesehen, aber ich glaube daran.\n(Se cuenta que bajo el mar hay una ciudad hundida. Nunca la he visto, pero creo en ella.)',
+          'Hinter der linken Tür hat es vor ein paar Wochen gebrannt. Seitdem steht dort ein seltsamer fliegender Apparat.\n(Detrás de la puerta izquierda hubo un incendio hace unas semanas. Desde entonces hay allí un extraño aparato volador.)',
+        ], { x: s.x, z: s.y, ry: 0.85 }, { iy: s.y + 4, r: 22 });
+      }
+
+      npc('ritter', 'Ritter Konrad', [
+        'Ich bin seit drei Tagen unterwegs und brauche dringend eine Pause.\n(Llevo tres días de camino y necesito urgentemente un descanso.)',
+        'Mein Helm ist ziemlich schwer, deshalb habe ich ihn auf die Theke gelegt. Bitte fass ihn nicht an.\n(Mi yelmo pesa bastante, por eso lo he dejado en la barra. Por favor, no lo toques.)',
+        'Unten im Verlies sollen Monster wohnen. Wer mutig ist, kann dort trainieren.\n(Dicen que abajo, en la mazmorra, viven monstruos. Quien sea valiente puede entrenar allí.)',
+      ], at('taburete-4', { helm: { x: Math.round(9.1 * T), z: 5 * T + 9 } }));
+
+      npc('haendler', 'Kaufmann Friedrich', [
+        'Drei, vier, fünf … Mist, jetzt habe ich mich verzählt!\n(Tres, cuatro, cinco… ¡Vaya, ahora me he equivocado al contar!)',
+        'Ich verkaufe Gewürze aus dem Süden. Wenn das Wetter besser wird, fahre ich weiter an die Küste.\n(Vendo especias del sur. Cuando mejore el tiempo, seguiré viaje hacia la costa.)',
+        'Ein guter Händler muss nicht nur rechnen, sondern auch zuhören können.\n(Un buen comerciante no solo tiene que saber contar, sino también escuchar.)',
+      ], at('banco-abajo-2', { table: { x: 0, z: 15 * T + 5 } }));
+
+      npc('reisende', 'Anja, la viajera', [
+        'Ich suche den Weg zum Strand. Laut dieser Karte muss er hinter dem Winterwald liegen.\n(Busco el camino a la playa. Según este mapa, tiene que estar detrás del bosque nevado.)',
+        'Ich reise allein, weil ich gern neue Leute kennenlerne. Und du, woher kommst du?\n(Viajo sola porque me gusta conocer gente nueva. ¿Y tú, de dónde vienes?)',
+        'Wenn ich genug Geld gespart habe, möchte ich mir ein kleines Boot kaufen.\n(Cuando haya ahorrado suficiente dinero, quiero comprarme un barquito.)',
+      ], at('mesa5-izq'));
+    }
+
     room.interact('Tablón de misiones', 'Está vacío por ahora.\nEn el futuro, tus agentes colgarán aquí tareas y recordatorios.', 17.5 * T, 2.7 * T, 26);
     room.interact('Ventana', 'Es de noche. La luna ilumina la calle.\n"der Mond" = la luna.', 28 * T, 2.7 * T, 20);
 

@@ -2071,6 +2071,7 @@
       w.hero.update(player, dt, t, 1, w.hy);
     }
 
+    w.pl = player;                 // (los NPC miran al jugador)
     // Sprites animados (faroles, hoguera, muñeco de nieve)
     for (const paint of w.anims) paint(t);
 
